@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a0f4f"/>
+      <stop offset="0.42" stop-color="#652d90"/>
+      <stop offset="0.72" stop-color="#ff5894"/>
+      <stop offset="0.9" stop-color="#ff9866"/>
+    </linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff6e6"/>
+      <stop offset="0.55" stop-color="#ffd0a8"/>
+      <stop offset="1" stop-color="#ff9866"/>
+    </linearGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1c1442"/>
+      <stop offset="1" stop-color="#0c0a1c"/>
+    </linearGradient>
+    <clipPath id="card">
+      <rect width="64" height="64" rx="15"/>
+    </clipPath>
+    <mask id="sunStripes">
+      <rect width="64" height="64" fill="#fff"/>
+      <g fill="#000">
+        <rect x="14" y="31" width="36" height="1.5" rx="0.75"/>
+        <rect x="14" y="34.8" width="36" height="2.1" rx="1"/>
+        <rect x="14" y="39" width="36" height="6" rx="1.2"/>
+      </g>
+    </mask>
+  </defs>
+  <g clip-path="url(#card)">
+    <rect width="64" height="64" fill="url(#sky)"/>
+    <circle cx="32" cy="27" r="15" fill="url(#sun)" mask="url(#sunStripes)"/>
+    <rect x="0" y="45" width="64" height="19" fill="url(#sea)"/>
+    <path
+      d="M-2 47.2c7-3.2 12 3.2 19 0s12 3.2 19 0 12 3.2 19 0"
+      fill="none"
+      stroke="#49c6e5"
+      stroke-width="2.4"
+      stroke-linecap="round"
+    />
+    <g fill="#ff9866" opacity="0.9">
+      <rect x="25" y="52" width="14" height="2" rx="1"/>
+      <rect x="28" y="56.4" width="8" height="2" rx="1"/>
+    </g>
+    <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="14.25" fill="none" stroke="#fff0d9" stroke-opacity="0.22" stroke-width="1.5"/>
+  </g>
+</svg>
