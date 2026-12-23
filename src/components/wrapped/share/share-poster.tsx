@@ -15,6 +15,37 @@ function PosterDecor({
   palette: (typeof CARD_THEMES)[CardThemeName];
   className?: string;
 }) {
+  if (mode === "passport") {
+    return (
+      <div aria-hidden="true" className={cn("pointer-events-none absolute inset-0 overflow-hidden", className)}>
+        {/* Subtle cutting-mat white grid */}
+        <div
+          className="absolute inset-0 opacity-45"
+          style={{
+            backgroundImage:
+              "linear-gradient(rgba(255,255,255,0.22) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.22) 1px, transparent 1px)",
+            backgroundSize: "9cqw 9cqw",
+          }}
+        />
+        {/* Cobalt leather passport corner silhouette */}
+        <div
+          className="absolute -bottom-[10%] -right-[8%] h-[58cqw] w-[42cqw] rounded-[3cqw]"
+          style={{
+            background: "linear-gradient(155deg, #32469a 0%, #1d2963 100%)",
+            boxShadow: "0 14px 28px rgba(0,0,0,0.38)",
+            transform: "rotate(-10deg)",
+            opacity: 0.92,
+          }}
+        />
+        {/* Coral stamp badge accent */}
+        <div
+          className="absolute right-[10%] top-[18%] size-[15cqw] rounded-full border-[0.55cqw]"
+          style={{ borderColor: "rgba(246,204,68,0.55)", transform: "rotate(-12deg)" }}
+        />
+      </div>
+    );
+  }
+
   if (mode === "sunset") {
     return (
       <div aria-hidden="true" className={cn("pointer-events-none absolute inset-0 overflow-hidden", className)}>
@@ -239,10 +270,10 @@ export function SharePoster({
       style={{ gap: "2cqw", marginTop: landscape ? "2.6cqw" : "3.6cqw", paddingTop: landscape ? "2cqw" : "2.6cqw", borderTop: `1px solid ${palette.border}` }}
     >
       <span className="font-mono uppercase" style={{ fontSize: smallSize, letterSpacing: "0.14em", color: palette.muted }}>
-        Real GitHub data · not affiliated with GitHub or Rockstar Games
+        Real GitHub data · not affiliated with GitHub or Google
       </span>
       <span className="shrink-0 font-mono uppercase" style={{ fontSize: smallSize, letterSpacing: "0.16em", color: palette.accent }}>
-        Vice Wrapped
+        Developer Passport
       </span>
     </div>
   );
@@ -268,7 +299,7 @@ export function SharePoster({
           style={{ gap: "2cqw", paddingBottom: landscape ? "2.2cqw" : "2.6cqw", borderBottom: `1px solid ${palette.border}` }}
         >
           <span className="font-mono uppercase" style={{ fontSize: smallSize, letterSpacing: "0.24em", color: palette.foreground }}>
-            Vice City Wrapped / {data.year}
+            GitHub Wrapped / {data.year}
           </span>
           <span className="font-mono uppercase" style={{ fontSize: smallSize, letterSpacing: "0.2em", color: palette.accent }}>
             {palette.label}

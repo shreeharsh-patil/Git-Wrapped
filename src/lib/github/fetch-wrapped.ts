@@ -1,8 +1,10 @@
 import "server-only";
 import crypto from "node:crypto";
+import fs from "node:fs/promises";
+import path from "node:path";
 import { z } from "zod";
 import { AppError, isAppError } from "@/lib/errors";
-import { cacheKey, dataCache, CACHE_TTL } from "@/lib/cache";
+import { cacheKey, dataCache } from "@/lib/cache";
 import { mapLimit } from "@/lib/concurrency";
 import { log, logError } from "@/lib/logger";
 import { usernameSchema, yearSchema } from "@/lib/validation";
@@ -20,6 +22,7 @@ import {
   type GithubUser,
 } from "@/lib/github/schemas";
 import { parsePublicCalendar } from "@/lib/github/calendar";
+import { fetchPublicHtmlProfile, fetchPublicHtmlRepos } from "@/lib/github/public-html";
 import { assembleWrappedData } from "@/lib/wrapped/build";
 import { isoDate, levelForCount } from "@/lib/stats";
 import type { ContributionDay, WrappedData } from "@/lib/types";
@@ -102,26 +105,28 @@ function rangeFor(year: number): { from: string; to: string } {
   };
 }
 
-async function fetchRepos(client: GitHubClient, login: string): Promise<{ repos: GithubRepo[]; truncated: boolean }> {
-  const pages = Array.from({ length: MAX_REPO_PAGES }, (_, index) => index + 1);
-  const chunks = await mapLimit(pages, 2, async (page) => {
+async function fetchRepos(
+  client: GitHubClient,
+  login: string,
+  maxPages: number,
+): Promise<{ repos: GithubRepo[]; truncated: boolean }> {
+  const seen = new Set<number>();
+  const repos: GithubRepo[] = [];
+  for (let page = 1; page <= maxPages; page += 1) {
     const { data } = await client.rest(
       `/users/${encodeURIComponent(login)}/repos?type=owner&sort=pushed&direction=desc&per_page=100&page=${page}`,
       z.array(githubRepoSchema),
     );
-    return data;
-  });
-
-  const seen = new Set<number>();
-  const repos: GithubRepo[] = [];
-  for (const chunk of chunks) {
-    for (const repo of chunk) {
+    for (const repo of data) {
       if (seen.has(repo.id)) continue;
       seen.add(repo.id);
       repos.push(repo);
     }
+    if (data.length < 100) {
+      return { repos, truncated: false };
+    }
   }
-  return { repos, truncated: repos.length >= MAX_REPO_PAGES * 100 };
+  return { repos, truncated: repos.length >= maxPages * 100 };
 }
 
 async function fetchLanguageBytes(
@@ -150,16 +155,17 @@ async function fetchLanguageBytes(
   return map;
 }
 
-async function fetchEvents(client: GitHubClient, login: string): Promise<GithubEvent[]> {
-  const pages = Array.from({ length: MAX_EVENT_PAGES }, (_, index) => index + 1);
-  const chunks = await mapLimit(pages, 2, async (page) => {
+async function fetchEvents(client: GitHubClient, login: string, maxPages: number): Promise<GithubEvent[]> {
+  const events: GithubEvent[] = [];
+  for (let page = 1; page <= maxPages; page += 1) {
     const { data } = await client.rest(
       `/users/${encodeURIComponent(login)}/events/public?per_page=100&page=${page}`,
       githubEventsSchema,
     );
-    return data;
-  });
-  return chunks.flat();
+    events.push(...data);
+    if (data.length < 100) break;
+  }
+  return events;
 }
 
 async function fetchMergedPullRequests(client: GitHubClient, login: string, year: number): Promise<number | null> {
@@ -231,15 +237,31 @@ async function loadWrappedData(login: string, year: number, options: FetchWrappe
   const client = new GitHubClient({ token });
 
   let profile: GithubUser;
+  let usedHtmlFallback = false;
   try {
-    const { data } = await client.rest(`/users/${encodeURIComponent(login)}`, githubUserSchema);
-    profile = data;
+    const profileKey = cacheKey("profile", login.toLowerCase(), token ? "auth" : "public");
+    profile = await dataCache().wrap(profileKey, 20 * 60_000, async () => {
+      const { data } = await client.rest(`/users/${encodeURIComponent(login)}`, githubUserSchema);
+      return data;
+    });
   } catch (error) {
-    if (isAppError(error)) throw error;
-    throw new GitHubUnavailableError("Your GitHub profile couldn't be loaded.", error);
+    if (error instanceof RateLimitError && !token) {
+      log("warn", "github.profile_rate_limit_html_fallback", { login });
+      profile = await fetchPublicHtmlProfile(login);
+      usedHtmlFallback = true;
+    } else if (isAppError(error)) {
+      throw error;
+    } else {
+      throw new GitHubUnavailableError("Your GitHub profile couldn't be loaded.", error);
+    }
   }
 
   const warnings: string[] = [];
+  if (usedHtmlFallback) {
+    warnings.push(
+      "GitHub REST API rate limit reached — loaded available public profile, repository, and contribution calendar data directly from github.com.",
+    );
+  }
   let contributions: { days: ContributionDay[]; source: "graphql" | "public-calendar" } | null = null;
   let breakdown: {
     commits: number;
@@ -311,29 +333,60 @@ async function loadWrappedData(login: string, year: number, options: FetchWrappe
   }
 
   let repoResult: { repos: GithubRepo[]; truncated: boolean };
-  try {
-    repoResult = await fetchRepos(client, login);
-  } catch (error) {
-    if (isAppError(error)) throw error;
-    throw new GitHubUnavailableError("Your repositories couldn't be loaded.", error);
+  if (usedHtmlFallback) {
+    try {
+      const htmlRepos = await fetchPublicHtmlRepos(profile.login);
+      repoResult = { repos: htmlRepos, truncated: false };
+    } catch (error) {
+      log("warn", "github.html_repos_failed", {
+        login,
+        reason: error instanceof Error ? error.message : "unknown",
+      });
+      repoResult = { repos: [], truncated: false };
+    }
+  } else {
+    try {
+      // Cap unauthenticated repo fetch to 1 page (100 repos) with early exit to conserve the 60 req/hr quota.
+      repoResult = await fetchRepos(client, login, token ? MAX_REPO_PAGES : 1);
+    } catch (error) {
+      if (error instanceof RateLimitError && !token) {
+        log("warn", "github.repos_rate_limit_html_fallback", { login });
+        usedHtmlFallback = true;
+        warnings.push(
+          "GitHub REST API rate limit reached — repository list loaded from public github.com page.",
+        );
+        try {
+          repoResult = { repos: await fetchPublicHtmlRepos(profile.login), truncated: false };
+        } catch {
+          repoResult = { repos: [], truncated: false };
+        }
+      } else if (isAppError(error)) {
+        throw error;
+      } else {
+        throw new GitHubUnavailableError("Your repositories couldn't be loaded.", error);
+      }
+    }
   }
 
   let languageBytes: Record<string, Record<string, number>> = {};
-  try {
-    languageBytes = await fetchLanguageBytes(client, repoResult.repos);
-  } catch (error) {
-    if (error instanceof RateLimitError) {
-      log("warn", "github.languages_rate_limited", { login });
-    } else {
-      logError("github.languages_failed", error, { login });
+  // Per-repo /languages costs up to 12 API calls; skip when unauthenticated and rely on primary repo language.
+  if (token && !usedHtmlFallback) {
+    try {
+      languageBytes = await fetchLanguageBytes(client, repoResult.repos);
+    } catch (error) {
+      if (error instanceof RateLimitError) {
+        log("warn", "github.languages_rate_limited", { login });
+      } else {
+        logError("github.languages_failed", error, { login });
+      }
     }
   }
 
   const isCurrentYear = year === new Date().getFullYear();
   let events: GithubEvent[] | null = null;
-  if (isCurrentYear) {
+  if (isCurrentYear && !usedHtmlFallback) {
     try {
-      events = await fetchEvents(client, login);
+      events = await fetchEvents(client, login, token ? MAX_EVENT_PAGES : 1);
     } catch (error) {
       log("warn", "github.events_unavailable", {
         login,
@@ -342,10 +395,13 @@ async function loadWrappedData(login: string, year: number, options: FetchWrappe
     }
   }
 
-  const [mergedPullRequests, issuesClosed] = await Promise.all([
-    fetchMergedPullRequests(client, login, year),
-    fetchClosedIssues(client, login, year),
-  ]);
+  // Search API has strict per-minute limits unauthenticated; only query when a token is configured.
+  const [mergedPullRequests, issuesClosed] = token
+    ? await Promise.all([
+        fetchMergedPullRequests(client, login, year),
+        fetchClosedIssues(client, login, year),
+      ])
+    : [null, null];
 
   const privateIncluded = Boolean(
     options.includePrivate && breakdown && breakdown.privateContributions > 0,
@@ -368,6 +424,31 @@ async function loadWrappedData(login: string, year: number, options: FetchWrappe
     privateIncluded,
     warnings,
   });
+}
+
+const DISK_CACHE_DIR = path.join(process.cwd(), ".next", "cache", "wrapped-public");
+
+async function readPublicDiskCache(key: string): Promise<WrappedData | null> {
+  try {
+    const file = path.join(DISK_CACHE_DIR, `${crypto.createHash("sha256").update(key).digest("hex").slice(0, 24)}.json`);
+    const raw = JSON.parse(await fs.readFile(file, "utf8")) as { expiresAt: number; data: WrappedData };
+    if (typeof raw?.expiresAt === "number" && raw.expiresAt > Date.now() && raw.data) {
+      return raw.data;
+    }
+  } catch {
+    // Miss or unreadable cache file — fall through to live fetch.
+  }
+  return null;
+}
+
+async function writePublicDiskCache(key: string, data: WrappedData, ttlMs: number): Promise<void> {
+  try {
+    await fs.mkdir(DISK_CACHE_DIR, { recursive: true });
+    const file = path.join(DISK_CACHE_DIR, `${crypto.createHash("sha256").update(key).digest("hex").slice(0, 24)}.json`);
+    await fs.writeFile(file, JSON.stringify({ expiresAt: Date.now() + ttlMs, data }), "utf8");
+  } catch {
+    // Best-effort disk cache.
+  }
 }
 
 /**
@@ -396,9 +477,19 @@ export async function getWrappedData(
     ? `auth-${crypto.createHash("sha256").update(token).digest("hex").slice(0, 12)}`
     : "public";
 
-  const ttl = year === new Date().getFullYear() ? CACHE_TTL.year : 30 * 60_000;
+  const key = cacheKey("wrapped", login.toLowerCase(), year, scope);
+  const ttl = year === new Date().getFullYear() ? 20 * 60_000 : 60 * 60_000;
 
-  return dataCache().wrap(cacheKey("wrapped", login.toLowerCase(), year, scope), ttl, () =>
-    loadWrappedData(login, year, options),
-  );
+  return dataCache().wrap(key, ttl, async () => {
+    if (scope === "public") {
+      const cached = await readPublicDiskCache(key);
+      if (cached) return cached;
+    }
+    const fresh = await loadWrappedData(login, year, options);
+    const isFallback = fresh.warnings.some((warning) => /rate limit/i.test(warning));
+    if (scope === "public" && !isFallback) {
+      void writePublicDiskCache(key, fresh, ttl);
+    }
+    return fresh;
+  });
 }

@@ -144,6 +144,45 @@ export async function renderWrappedCard({
 
   const decor = (
     <div style={{ display: "flex", position: "absolute", top: 0, left: 0, right: 0, bottom: 0, overflow: "hidden" }}>
+      {palette.mode === "passport" ? (
+        <>
+          <div
+            style={{
+              display: "flex",
+              position: "absolute",
+              inset: Math.round(W * 0.024),
+              border: "2px solid rgba(255,255,255,0.28)",
+            }}
+          />
+          <div
+            style={{
+              display: "flex",
+              position: "absolute",
+              right: `-${Math.round(W * 0.06)}px`,
+              bottom: `-${Math.round(H * 0.12)}px`,
+              width: Math.round(W * 0.36),
+              height: Math.round(W * 0.48),
+              borderRadius: Math.round(W * 0.026),
+              backgroundImage: "linear-gradient(155deg, #32469a 0%, #1d2963 100%)",
+              transform: "rotate(-10deg)",
+              opacity: 0.9,
+            }}
+          />
+          <div
+            style={{
+              display: "flex",
+              position: "absolute",
+              right: Math.round(W * 0.08),
+              top: Math.round(H * 0.14),
+              width: Math.round(W * 0.14),
+              height: Math.round(W * 0.14),
+              borderRadius: 9999,
+              border: `${Math.max(4, Math.round(W * 0.005))}px solid rgba(246,204,68,0.42)`,
+            }}
+          />
+        </>
+      ) : null}
+
       {palette.mode === "sunset" ? (
         <>
           <div
@@ -348,7 +387,7 @@ export async function renderWrappedCard({
       }}
     >
       <div style={{ display: "flex", fontFamily: "Space Grotesk", fontSize: sizes.small, letterSpacing: "0.24em", textTransform: "uppercase", color: palette.foreground }}>
-        Vice City Wrapped / {data.year}
+        GitHub Wrapped / {data.year}
       </div>
       <div style={{ display: "flex", fontFamily: "Space Grotesk", fontSize: sizes.small, letterSpacing: "0.2em", textTransform: "uppercase", color: palette.accent }}>
         {palette.label}
@@ -482,10 +521,10 @@ export async function renderWrappedCard({
       }}
     >
       <div style={{ display: "flex", fontFamily: "Space Grotesk", fontSize: sizes.small, letterSpacing: "0.13em", textTransform: "uppercase", color: palette.muted }}>
-        Real GitHub data · not affiliated with GitHub or Rockstar Games
+        Real GitHub data · not affiliated with GitHub or Google
       </div>
       <div style={{ display: "flex", fontFamily: "Space Grotesk", fontSize: sizes.small, letterSpacing: "0.16em", textTransform: "uppercase", color: palette.accent }}>
-        Vice Wrapped
+        Developer Passport
       </div>
     </div>
   );

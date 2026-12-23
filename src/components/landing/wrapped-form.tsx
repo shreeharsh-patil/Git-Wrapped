@@ -27,10 +27,14 @@ export function WrappedForm({
   authEnabled,
   initialYear,
   onBegin,
+  onUsernameChange,
+  onYearChange,
 }: {
   authEnabled: boolean;
   initialYear: number;
   onBegin?: (destination: string, year: number) => void;
+  onUsernameChange?: (username: string) => void;
+  onYearChange?: (year: number) => void;
 }) {
   const router = useRouter();
   const { play } = useSound();
@@ -73,7 +77,7 @@ export function WrappedForm({
         if (cancelled || (error instanceof DOMException && error.name === "AbortError")) return;
         setRemote({ status: "invalid", login, message: "GitHub couldn't be reached. Check your connection and try again." });
       }
-    }, 480);
+    }, 680);
 
     return () => {
       cancelled = true;
@@ -113,15 +117,15 @@ export function WrappedForm({
   }
 
   return (
-    <div className="rounded-[22px] border border-[#0f0f0e]/10 bg-white p-5 shadow-[0_16px_40px_-28px_rgba(15,15,14,0.28)] sm:p-6">
+    <div className="pt-1">
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
-        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_8.5rem]">
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_7.5rem]">
           <div>
-            <label htmlFor="github-username" className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#62615d]">
+            <label htmlFor="github-username" className="block font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#68645c]">
               GitHub username
             </label>
-            <div className="relative mt-1.5 flex items-center rounded-[12px] bg-[#e8e7e2] transition-shadow focus-within:ring-2 focus-within:ring-[#0f0f0e]">
-              <span aria-hidden="true" className="pl-3.5 font-mono text-sm font-semibold text-[#62615d]">
+            <div className="relative mt-1.5 flex items-center rounded-[10px] border border-[#1b1a18]/15 bg-white transition-shadow focus-within:ring-2 focus-within:ring-[#3f58f4]">
+              <span aria-hidden="true" className="pl-3 font-mono text-sm font-semibold text-[#68645c]">
                 @
               </span>
               <input
@@ -129,7 +133,11 @@ export function WrappedForm({
                 id="github-username"
                 name="username"
                 value={username}
-                onChange={(event) => setUsername(event.target.value.slice(0, 39))}
+                onChange={(event) => {
+                  const next = event.target.value.slice(0, 39);
+                  setUsername(next);
+                  onUsernameChange?.(next);
+                }}
                 placeholder="octocat"
                 autoComplete="off"
                 autoCapitalize="none"
@@ -137,27 +145,31 @@ export function WrappedForm({
                 maxLength={39}
                 aria-describedby="username-status"
                 aria-invalid={check.status === "invalid" || undefined}
-                className="h-11 w-full bg-transparent pl-1.5 pr-9 font-mono text-sm font-medium text-[#0f0f0e] outline-none placeholder:text-[#8c8a83]"
+                className="h-11 w-full bg-transparent pl-1.5 pr-9 font-mono text-sm font-medium text-[#1b1a18] outline-none placeholder:text-[#9c968b]"
               />
               <span className="absolute right-3 top-1/2 -translate-y-1/2">
-                {check.status === "checking" ? <Loader2 className="size-4 animate-spin text-[#62615d]" aria-hidden="true" /> : null}
-                {check.status === "valid" ? <Check className="size-4 text-[#0f0f0e]" aria-hidden="true" /> : null}
-                {check.status === "invalid" ? <TriangleAlert className="size-4 text-[#ef5d44]" aria-hidden="true" /> : null}
+                {check.status === "checking" ? <Loader2 className="size-4 animate-spin text-[#68645c]" aria-hidden="true" /> : null}
+                {check.status === "valid" ? <Check className="size-4 text-[#2d7a4c]" aria-hidden="true" /> : null}
+                {check.status === "invalid" ? <TriangleAlert className="size-4 text-[#d94343]" aria-hidden="true" /> : null}
               </span>
             </div>
           </div>
 
           <div>
-            <label htmlFor="wrapped-year" className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#62615d]">
+            <label htmlFor="wrapped-year" className="block font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#68645c]">
               Year
             </label>
-            <div className="relative mt-1.5 rounded-[12px] bg-[#e8e7e2] transition-shadow focus-within:ring-2 focus-within:ring-[#0f0f0e]">
+            <div className="relative mt-1.5 rounded-[10px] border border-[#1b1a18]/15 bg-white transition-shadow focus-within:ring-2 focus-within:ring-[#3f58f4]">
               <select
                 id="wrapped-year"
                 name="year"
                 value={year}
-                onChange={(event) => setYear(Number(event.target.value))}
-                className="h-11 w-full appearance-none bg-transparent pl-3.5 pr-8 font-mono text-sm font-semibold tabular-nums text-[#0f0f0e] outline-none"
+                onChange={(event) => {
+                  const next = Number(event.target.value);
+                  setYear(next);
+                  onYearChange?.(next);
+                }}
+                className="h-11 w-full appearance-none bg-transparent pl-3 pr-8 font-mono text-sm font-semibold tabular-nums text-[#1b1a18] outline-none"
               >
                 {years.map((option) => (
                   <option key={option} value={option}>
@@ -165,7 +177,7 @@ export function WrappedForm({
                   </option>
                 ))}
               </select>
-              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-[#62615d]" aria-hidden="true" />
+              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-[#68645c]" aria-hidden="true" />
             </div>
           </div>
         </div>
@@ -178,10 +190,10 @@ export function WrappedForm({
                 initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
-                className="flex flex-wrap items-center gap-2 text-xs text-[#62615d]"
+                className="flex flex-wrap items-center gap-2 text-xs text-[#68645c]"
               >
-                <span className="status-pulse size-2 rounded-full bg-[#ef5d44]" aria-hidden="true" />
-                <span className="font-semibold text-[#0f0f0e]">{check.profile.name ?? check.profile.login}</span>
+                <span className="size-2 rounded-full bg-[#2d7a4c]" aria-hidden="true" />
+                <span className="font-semibold text-[#1b1a18]">{check.profile.name ?? check.profile.login}</span>
                 <span className="font-mono text-[11px]">{check.profile.publicRepos} public repos</span>
               </motion.p>
             ) : check.status === "invalid" ? (
@@ -191,7 +203,7 @@ export function WrappedForm({
                 initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
-                className="text-xs font-medium text-[#d94a32]"
+                className="text-xs font-medium text-[#d94343]"
               >
                 {check.message}
               </motion.p>
@@ -201,7 +213,7 @@ export function WrappedForm({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="text-xs text-[#62615d]"
+                className="text-xs text-[#68645c]"
               >
                 Checking GitHub...
               </motion.p>
@@ -211,35 +223,29 @@ export function WrappedForm({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="text-xs text-[#62615d]"
+                className="font-mono text-[10px] text-[#68645c]"
               >
-                Public data only &middot; no sign-in required ({MIN_YEAR}&ndash;{maxYear()}).
+                Public data &middot; no sign-in required ({MIN_YEAR}&ndash;{maxYear()}).
               </motion.p>
             )}
           </AnimatePresence>
         </div>
 
-        <div className="flex items-center">
-          <button
-            type="submit"
-            disabled={submitting || trimmed.length === 0}
-            className="cta-sheen group flex flex-1 items-center disabled:cursor-not-allowed disabled:opacity-35"
-          >
-            <span className="flex h-[54px] flex-1 items-center justify-center rounded-[18px] bg-[#0f0f0e] px-5 text-[15px] font-semibold text-white transition-opacity group-hover:opacity-90">
-              {submitting ? "Compiling archive..." : "Generate Wrapped"}
-            </span>
-            <span className="inline-flex size-[54px] shrink-0 items-center justify-center rounded-full bg-[#0f0f0e] text-white transition-opacity group-hover:opacity-90">
-              {submitting ? (
-                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <ArrowUpRight className="size-5 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden="true" />
-              )}
-            </span>
-          </button>
-        </div>
+        <button
+          type="submit"
+          disabled={submitting || trimmed.length === 0}
+          className="cta-sheen group flex h-11 w-full items-center justify-center gap-2 rounded-[2px] bg-[#1a1917] px-5 font-grotesk text-[14.5px] font-semibold text-[#f3eee5] transition-colors hover:bg-[#2a3a82] disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          <span>{submitting ? "Issuing passport..." : "Open Passport"}</span>
+          {submitting ? (
+            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <ArrowUpRight className="size-4 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden="true" />
+          )}
+        </button>
       </form>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#0f0f0e]/[0.08] pt-3.5 text-xs text-[#62615d]">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-[#1b1a18]/16 pt-3 text-[11px] text-[#68645c]">
         <span>Free &middot; Direct GitHub API</span>
         {authEnabled ? (
           <Link
@@ -248,7 +254,7 @@ export function WrappedForm({
                 ? `/api/auth/login?next=${encodeURIComponent(wrappedPath(destination, year))}`
                 : "/api/auth/login"
             }
-            className="inline-flex items-center gap-1.5 font-medium text-[#0f0f0e] transition-opacity hover:opacity-65"
+            className="inline-flex items-center gap-1.5 font-semibold text-[#293b88] transition-opacity hover:opacity-75"
           >
             <Lock className="size-3" aria-hidden="true" />
             Include private counts

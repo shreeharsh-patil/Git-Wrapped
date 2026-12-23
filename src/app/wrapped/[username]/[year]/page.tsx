@@ -4,8 +4,9 @@ import { getWrappedData } from "@/lib/github/fetch-wrapped";
 import { readSession } from "@/lib/auth/session";
 import { usernameSchema, yearSchema } from "@/lib/validation";
 import { isAppError, type AppErrorCode } from "@/lib/errors";
-import { WrappedExperience } from "@/components/wrapped/wrapped-experience";
 import { WrappedFailure } from "@/components/wrapped/wrapped-failure";
+import { PassportExperience } from "@/components/passport/passport-experience";
+import { MAX_PASSPORT_PAGE } from "@/lib/chapters";
 import { SITE, absoluteUrl, wrappedPath } from "@/lib/site";
 import { logError } from "@/lib/logger";
 
@@ -13,6 +14,7 @@ export const dynamic = "force-dynamic";
 
 interface PageProps {
   params: Promise<{ username: string; year: string }>;
+  searchParams: Promise<{ page?: string | string[] }>;
 }
 
 async function resolveParams(params: PageProps["params"]) {
@@ -62,9 +64,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
 }
 
-export default async function WrappedPage({ params }: PageProps) {
+export default async function WrappedPage({ params, searchParams }: PageProps) {
   const resolved = await resolveParams(params);
   if (!resolved) notFound();
+
+  const resolvedSearch = await searchParams;
+  const rawPage = Array.isArray(resolvedSearch.page) ? resolvedSearch.page[0] : resolvedSearch.page;
+  const parsedPage = rawPage !== undefined ? Number(rawPage) : 0;
+  const initialPage =
+    Number.isFinite(parsedPage) && parsedPage >= 0 ? Math.min(MAX_PASSPORT_PAGE, Math.trunc(parsedPage)) : 0;
 
   const session = await readSession();
   const isOwnProfile = session?.login.toLowerCase() === resolved.username.toLowerCase();
@@ -101,5 +109,5 @@ export default async function WrappedPage({ params }: PageProps) {
   }
 
   if (!data) notFound();
-  return <WrappedExperience data={data} />;
+  return <PassportExperience data={data} initialPage={initialPage} />;
 }

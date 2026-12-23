@@ -24,7 +24,7 @@ export const yearSchema = z.coerce
 export const shareFormatSchema = z.enum(["story", "square", "landscape"]);
 export type ShareFormat = z.infer<typeof shareFormatSchema>;
 
-export const shareThemeSchema = z.enum(["sunset", "midnight", "mission", "wanted", "character"]);
+export const shareThemeSchema = z.enum(["passport", "sunset", "midnight", "mission", "wanted", "character"]);
 export type ShareTheme = z.infer<typeof shareThemeSchema>;
 
 export const SHARE_FORMATS: Record<ShareFormat, { width: number; height: number; label: string; hint: string }> = {

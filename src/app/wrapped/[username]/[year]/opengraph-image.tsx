@@ -5,7 +5,7 @@ import { toShareData } from "@/lib/share-data";
 import { usernameSchema, yearSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
-export const alt = "Vice City Wrapped summary card";
+export const alt = "GitHub Wrapped Developer Passport card";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -19,24 +19,24 @@ function FallbackCard() {
         flexDirection: "column",
         justifyContent: "space-between",
         padding: 56,
-        backgroundColor: "#3b1762",
-        backgroundImage: "linear-gradient(140deg, #3b1762 0%, #652d90 48%, #ff5894 100%)",
-        color: "#fff0d9",
+        backgroundColor: "#2d7a4c",
+        backgroundImage: "linear-gradient(140deg, #276e43 0%, #2d7a4c 52%, #1d5735 100%)",
+        color: "#f3efe6",
         fontFamily: "Anton, Impact, sans-serif",
       }}
     >
-      <div style={{ display: "flex", fontFamily: "Space Grotesk", fontSize: 16, letterSpacing: "0.24em", textTransform: "uppercase", color: "#ff9866" }}>
-        Welcome to Vice City
+      <div style={{ display: "flex", fontFamily: "Space Grotesk", fontSize: 16, letterSpacing: "0.24em", textTransform: "uppercase", color: "#f6cc44" }}>
+        GitHub Wrapped
       </div>
       <div style={{ display: "flex", flexDirection: "column" }}>
-        <div style={{ display: "flex", fontSize: 92, lineHeight: 0.88, letterSpacing: "0.01em" }}>GITHUB</div>
-        <div style={{ display: "flex", fontSize: 92, lineHeight: 0.88, letterSpacing: "0.01em" }}>WRAPPED</div>
-        <div style={{ display: "flex", marginTop: 18, fontFamily: "Instrument Serif", fontSize: 38, fontStyle: "italic", color: "#ff9866" }}>
-          Every commit tells a story.
+        <div style={{ display: "flex", fontSize: 92, lineHeight: 0.88, letterSpacing: "0.01em" }}>DEVELOPER</div>
+        <div style={{ display: "flex", fontSize: 92, lineHeight: 0.88, letterSpacing: "0.01em" }}>PASSPORT</div>
+        <div style={{ display: "flex", marginTop: 18, fontFamily: "Instrument Serif", fontSize: 38, fontStyle: "italic", color: "#f6cc44" }}>
+          Your year in code, stamped.
         </div>
       </div>
-      <div style={{ display: "flex", fontFamily: "Space Grotesk", fontSize: 15, letterSpacing: "0.16em", textTransform: "uppercase", color: "#f4c8d8" }}>
-        Real GitHub data · 10 chapters · Not affiliated with GitHub or Rockstar Games
+      <div style={{ display: "flex", fontFamily: "Space Grotesk", fontSize: 15, letterSpacing: "0.14em", textTransform: "uppercase", color: "#d5e7db" }}>
+        Real GitHub data · 9 spreads · Not affiliated with GitHub or Google
       </div>
     </div>
   );
@@ -61,7 +61,7 @@ export default async function Image({ params }: { params: Promise<{ username: st
   try {
     const report = await getWrappedData(username.data, year.data, {});
     const data = toShareData(report);
-    const element = await renderWrappedCard({ data, format: "landscape", theme: "sunset", og: true });
+    const element = await renderWrappedCard({ data, format: "landscape", theme: "passport", og: true });
     return new ImageResponse(element, {
       ...size,
       fonts,

@@ -2,6 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { usernameSchema } from "@/lib/validation";
 import { GitHubClient } from "@/lib/github/http";
+import { RateLimitError } from "@/lib/github/errors";
+import { fetchPublicHtmlProfile } from "@/lib/github/public-html";
 import { githubUserSchema } from "@/lib/github/schemas";
 import { dataCache } from "@/lib/cache";
 import { enforceRateLimit } from "@/lib/rate-limit";
@@ -21,18 +23,29 @@ export async function GET(request: NextRequest) {
     }
 
     const login = parsed.data.username;
-    const client = new GitHubClient({ token: process.env.GITHUB_TOKEN?.trim() || undefined });
+    const token = process.env.GITHUB_TOKEN?.trim() || undefined;
+    const client = new GitHubClient({ token });
 
-    const profile = await dataCache().wrap(`validate:${login.toLowerCase()}`, 10 * 60_000, async () => {
-      const { data } = await client.rest(`/users/${encodeURIComponent(login)}`, githubUserSchema);
-      return {
-        login: data.login,
-        name: data.name ?? null,
-        avatarUrl: data.avatar_url,
-        publicRepos: data.public_repos,
-        followers: data.followers,
-      };
+    // Share the exact cache key with fetch-wrapped.ts so validating doesn't spend a second API call.
+    const profileKey = `profile:${login.toLowerCase()}:${token ? "auth" : "public"}`;
+    const rawUser = await dataCache().wrap(profileKey, 20 * 60_000, async () => {
+      try {
+        const { data } = await client.rest(`/users/${encodeURIComponent(login)}`, githubUserSchema);
+        return data;
+      } catch (error) {
+        if (error instanceof RateLimitError && !token) {
+          return fetchPublicHtmlProfile(login);
+        }
+        throw error;
+      }
     });
+    const profile = {
+      login: rawUser.login,
+      name: rawUser.name ?? null,
+      avatarUrl: rawUser.avatar_url,
+      publicRepos: rawUser.public_repos,
+      followers: rawUser.followers,
+    };
 
     return NextResponse.json(
       { valid: true, ...profile },

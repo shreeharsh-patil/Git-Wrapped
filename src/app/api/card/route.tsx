@@ -15,7 +15,7 @@ const paramsSchema = z.object({
   username: usernameSchema,
   year: yearSchema,
   format: shareFormatSchema.default("story"),
-  theme: shareThemeSchema.default("sunset"),
+  theme: shareThemeSchema.default("passport"),
   download: z.string().optional(),
 });
 
@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
       username: search.get("username") ?? "",
       year: search.get("year") ?? "",
       format: search.get("format") ?? "story",
-      theme: search.get("theme") ?? "sunset",
+      theme: search.get("theme") ?? "passport",
       download: search.get("download") ?? undefined,
     });
 

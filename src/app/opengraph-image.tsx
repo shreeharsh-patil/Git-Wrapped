@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og";
 import { loadCardFonts } from "@/lib/card/render";
 
 export const runtime = "nodejs";
-export const alt = "GitHub Wrapped — Welcome to Vice City. Every commit tells a story.";
+export const alt = "GitHub Wrapped — Developer Passport. Your year in code, stamped.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -21,47 +21,73 @@ export default async function Image() {
           position: "relative",
           overflow: "hidden",
           padding: 58,
-          backgroundImage: "linear-gradient(155deg, #1a0b3b 0%, #652d90 46%, #ff5894 78%, #ff9866 100%)",
-          color: "#fff0d9",
+          backgroundImage: "linear-gradient(140deg, #276e43 0%, #2d7a4c 52%, #1d5735 100%)",
+          color: "#f3efe6",
         }}
       >
+        {/* Outer cutting mat line */}
         <div
           style={{
             display: "flex",
             position: "absolute",
-            right: 100,
-            top: 44,
-            width: 260,
-            height: 260,
-            borderRadius: 9999,
-            backgroundImage: "linear-gradient(180deg, #fff0d9 0%, #ffb48a 40%, #ff5894 100%)",
-            opacity: 0.95,
+            inset: 24,
+            border: "2px solid rgba(255,255,255,0.28)",
           }}
         />
-        <div style={{ display: "flex", position: "absolute", right: 0, bottom: 0, width: 430, height: 130, backgroundImage: "linear-gradient(180deg, rgba(255,152,102,0.3), rgba(255,88,148,0.12))" }} />
-
-        <div style={{ display: "flex", alignItems: "center", gap: 12, fontFamily: "Space Grotesk", fontSize: 16, letterSpacing: "0.28em", textTransform: "uppercase", position: "relative" }}>
-          <div style={{ display: "flex", width: 10, height: 10, backgroundColor: "#ff5894" }} />
-          <div style={{ display: "flex", color: "#fff0d9" }}>Welcome to Vice City</div>
-          <div style={{ display: "flex", color: "#fff0d9", opacity: 0.55 }}>/</div>
-          <div style={{ display: "flex", color: "#ffd9b8" }}>GitHub Wrapped</div>
-        </div>
-
-        <div style={{ display: "flex", flexDirection: "column", position: "relative" }}>
-          <div style={{ display: "flex", fontFamily: "Anton, Impact, sans-serif", fontSize: 132, lineHeight: 0.82, letterSpacing: "0.01em", color: "#fff0d9" }}>GITHUB</div>
-          <div style={{ display: "flex", fontFamily: "Anton, Impact, sans-serif", fontSize: 132, lineHeight: 0.82, letterSpacing: "0.01em", color: "#fff0d9" }}>WRAPPED</div>
-          <div style={{ display: "flex", marginTop: 20, fontFamily: "Instrument Serif", fontSize: 42, fontStyle: "italic", color: "#ff9866" }}>
-            Every commit tells a story.
+        {/* Cobalt leather passport card */}
+        <div
+          style={{
+            display: "flex",
+            position: "absolute",
+            right: 84,
+            top: 66,
+            width: 320,
+            height: 450,
+            borderRadius: 20,
+            backgroundImage: "linear-gradient(160deg, #32469a 0%, #1d2963 100%)",
+            boxShadow: "0 24px 50px rgba(8,26,15,0.55)",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "space-between",
+            padding: 36,
+            transform: "rotate(4deg)",
+          }}
+        >
+          <div style={{ display: "flex", fontFamily: "Space Grotesk", fontSize: 13, letterSpacing: "0.22em", color: "#dce3fb", opacity: 0.78 }}>
+            GITHUB
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+            <div style={{ display: "flex", fontFamily: "Anton, Impact, sans-serif", fontSize: 44, lineHeight: 0.9, color: "#dce3fb" }}>
+              DEVELOPER
+            </div>
+            <div style={{ display: "flex", fontFamily: "Anton, Impact, sans-serif", fontSize: 44, lineHeight: 0.9, color: "#dce3fb" }}>
+              PASSPORT
+            </div>
+          </div>
+          <div style={{ display: "flex", fontFamily: "Space Grotesk", fontSize: 13, letterSpacing: "0.2em", color: "#f6cc44" }}>
+            REAL DATA
           </div>
         </div>
 
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", position: "relative" }}>
-          <div style={{ display: "flex", maxWidth: 660, fontFamily: "Space Grotesk", fontSize: 17, lineHeight: 1.5, color: "#fff0d9", opacity: 0.82 }}>
-            Ten cinematic chapters, an interactive city map, a wanted level and five poster designs — all from real GitHub data.
+        <div style={{ display: "flex", alignItems: "center", gap: 12, fontFamily: "Space Grotesk", fontSize: 15, letterSpacing: "0.22em", textTransform: "uppercase", position: "relative" }}>
+          <div style={{ display: "flex", width: 10, height: 10, borderRadius: 99, backgroundColor: "#f6cc44" }} />
+          <div style={{ display: "flex", color: "#f3efe6" }}>GitHub Wrapped</div>
+        </div>
+
+        <div style={{ display: "flex", flexDirection: "column", position: "relative", maxWidth: 660 }}>
+          <div style={{ display: "flex", fontFamily: "Anton, Impact, sans-serif", fontSize: 112, lineHeight: 0.86, letterSpacing: "0.01em", color: "#f3efe6" }}>
+            DEVELOPER
           </div>
-          <div style={{ display: "flex", fontFamily: "Space Grotesk", fontSize: 13, letterSpacing: "0.18em", textTransform: "uppercase", color: "#ffd9b8" }}>
-            Real data · no sign-in
+          <div style={{ display: "flex", fontFamily: "Anton, Impact, sans-serif", fontSize: 112, lineHeight: 0.86, letterSpacing: "0.01em", color: "#f6cc44" }}>
+            PASSPORT
           </div>
+          <div style={{ display: "flex", marginTop: 18, fontFamily: "Instrument Serif", fontSize: 42, fontStyle: "italic", color: "#f3efe6" }}>
+            Your year in code, stamped.
+          </div>
+        </div>
+
+        <div style={{ display: "flex", fontFamily: "Space Grotesk", fontSize: 14, letterSpacing: "0.14em", textTransform: "uppercase", color: "#d5e7db", position: "relative" }}>
+          9 tactile spreads · fold-out calendar · earned postage stamps · PNG export
         </div>
       </div>
     ),

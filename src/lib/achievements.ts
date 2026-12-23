@@ -10,7 +10,7 @@ export interface Achievement {
 /** Milestones derived strictly from live values in the report. */
 export function buildAchievements(data: WrappedData): Achievement[] {
   const earned: Achievement[] = [];
-  const joinedYear = new Date(data.profile.createdAt).getUTCFullYear();
+  const joinedYear = data.profile.createdAt ? new Date(data.profile.createdAt).getUTCFullYear() : NaN;
   const total = data.contributions?.total ?? 0;
   const streak = data.contributions?.longestStreak?.length ?? 0;
   const commits = data.impact.commits ?? 0;
@@ -21,11 +21,13 @@ export function buildAchievements(data: WrappedData): Achievement[] {
   const issues = data.impact.issues ?? 0;
   const created = data.repos.createdCount;
 
-  earned.push({
-    id: "account-created",
-    title: "Member since " + joinedYear,
-    detail: `Public GitHub account opened in ${joinedYear}.`,
-  });
+  if (Number.isFinite(joinedYear)) {
+    earned.push({
+      id: "account-created",
+      title: "Member since " + joinedYear,
+      detail: `Public GitHub account opened in ${joinedYear}.`,
+    });
+  }
 
   if (total >= 100) earned.push({ id: "century", title: "100+ contributions", detail: `${formatNumber(total)} recorded in ${data.year}.` });
   if (streak >= 7) earned.push({ id: "streak-keeper", title: "7-day streak", detail: `${formatNumber(streak)} consecutive active days.` });

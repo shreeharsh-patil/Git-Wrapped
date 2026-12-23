@@ -1,9 +1,9 @@
 export const SITE = {
   name: "GitHub Wrapped",
-  title: "GitHub Wrapped — Annual Engineering Retrospective",
-  tagline: "Every commit tells a story.",
+  title: "GitHub Wrapped — Developer Passport",
+  tagline: "Your year in code, stamped.",
   description:
-    "Transform a year of real GitHub activity into a ten-chapter editorial retrospective with verified metrics, interactive visualizations, and exportable summary posters.",
+    "Turn a year of real GitHub activity into an interactive Developer Passport complete with monthly stamps, a fold-out contribution wall, earned postage stamps, archetype seal, and exportable posters.",
   url: (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, ""),
   github: "https://github.com",
 } as const;

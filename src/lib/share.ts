@@ -12,10 +12,24 @@ export interface CardTheme {
   panel: string;
   panelForeground: string;
   border: string;
-  mode: "sunset" | "midnight" | "mission" | "wanted" | "character";
+  mode: "passport" | "sunset" | "midnight" | "mission" | "wanted" | "character";
 }
 
 export const CARD_THEMES = {
+  passport: {
+    label: "Passport",
+    description: "Cutting mat & cobalt leather",
+    background: "#2d7a4c",
+    backgroundAlt: "#1e5635",
+    foreground: "#f3efe6",
+    accent: "#f6cc44",
+    accentAlt: "#f46b68",
+    muted: "#cfe2d5",
+    panel: "#293b88",
+    panelForeground: "#f3efe6",
+    border: "rgba(243,239,230,0.28)",
+    mode: "passport",
+  },
   sunset: {
     label: "Vice City Sunset",
     description: "Pink and orange horizon",

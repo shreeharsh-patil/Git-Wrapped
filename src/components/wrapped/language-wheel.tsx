@@ -59,7 +59,7 @@ export function LanguageWheel({
           role="img"
           aria-label={`Language share: ${slices.map((slice) => `${slice.name} ${formatPercent(slice.percent, 1)}`).join(", ")}`}
         >
-          <circle cx="80" cy="80" r={RADIUS} fill="none" stroke="rgba(241,238,228,0.06)" strokeWidth="15" />
+          <circle cx="80" cy="80" r={RADIUS} fill="none" stroke="rgba(27,26,24,0.1)" strokeWidth="15" />
           {segments.map(({ slice, length, offset }, index) => {
             const isActive = index === active;
             return (
