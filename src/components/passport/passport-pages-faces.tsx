@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { ContributionDay, WrappedData } from "@/lib/types";
 import { buildAchievements } from "@/lib/achievements";
 import { Avatar } from "@/components/ui/avatar";
@@ -98,32 +98,61 @@ export function CoverFoilEmblem({ debossed = false, className }: { debossed?: bo
   );
 }
 
-/* ---------- Leaf 0 Front: Royal-Blue Pebbled Leather Cover with Interactive Foil Sheen ---------- */
+/* ---------- Leaf 0 Front: Royal-Blue Pebbled Leather Cover with Zero-Rerender Foil Sheen ---------- */
 export function FrontCoverFace({ data }: { data: WrappedData }) {
-  const [light, setLight] = useState({ x: 32, y: 20, active: false });
+  const sheenRef = useRef<HTMLDivElement>(null);
+  const rafRef = useRef<number | null>(null);
+  const pointRef = useRef<{ x: number; y: number } | null>(null);
   const fullName = (data.profile.name?.trim() || data.profile.login).toUpperCase();
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
 
   return (
     <div
       className="passport-leather relative flex size-full flex-col items-center justify-between overflow-hidden rounded-l-[6px] rounded-r-[18px] px-7 pb-7 pt-6"
       onMouseMove={(e) => {
         const rect = e.currentTarget.getBoundingClientRect();
-        setLight({
+        pointRef.current = {
           x: ((e.clientX - rect.left) / rect.width) * 100,
           y: ((e.clientY - rect.top) / rect.height) * 100,
-          active: true,
+        };
+        if (rafRef.current !== null) return;
+        rafRef.current = requestAnimationFrame(() => {
+          rafRef.current = null;
+          const sheen = sheenRef.current;
+          const pt = pointRef.current;
+          if (!sheen || !pt) return;
+          sheen.style.opacity = "1";
+          sheen.style.setProperty("--lx", `${pt.x.toFixed(1)}%`);
+          sheen.style.setProperty("--ly", `${pt.y.toFixed(1)}%`);
         });
       }}
-      onMouseLeave={() => setLight((prev) => ({ ...prev, active: false }))}
+      onMouseLeave={() => {
+        if (rafRef.current !== null) {
+          cancelAnimationFrame(rafRef.current);
+          rafRef.current = null;
+        }
+        if (sheenRef.current) sheenRef.current.style.opacity = "0.45";
+      }}
     >
-      {/* Pointer-reactive soft window-light sheen */}
+      {/* Pointer-reactive soft window-light sheen (CSS variables — zero React re-renders) */}
       <div
+        ref={sheenRef}
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 transition-opacity duration-500"
-        style={{
-          opacity: light.active ? 1 : 0.45,
-          background: `radial-gradient(circle 240px at ${light.x}% ${light.y}%, rgba(190, 206, 255, 0.22), transparent 68%)`,
-        }}
+        style={
+          {
+            opacity: 0.45,
+            ["--lx" as string]: "32%",
+            ["--ly" as string]: "20%",
+            background:
+              "radial-gradient(circle 240px at var(--lx) var(--ly), rgba(190, 206, 255, 0.22), transparent 68%)",
+          } as CSSProperties
+        }
       />
 
       {/* Spine crease groove on left */}
@@ -172,22 +201,30 @@ export function FrontCoverFace({ data }: { data: WrappedData }) {
 /* ---------- Leaf 6 Back: Organic Leather Back Cover ---------- */
 export function BackCoverFace() {
   return (
-    <div className="passport-leather relative flex size-full flex-col items-center justify-between overflow-hidden rounded-l-[18px] rounded-r-[6px] px-7 pb-7 pt-7">
+    <div className="relative size-full overflow-visible">
+      {/* Blank cream postcard edge peeking above the closed back cover */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 right-0 w-[28px]"
-        style={{
-          background:
-            "linear-gradient(270deg, rgba(12,18,52,0.5) 0%, rgba(120,142,235,0.1) 56%, rgba(8,14,42,0.44) 84%, transparent 100%)",
-        }}
+        className="pointer-events-none absolute -top-6 right-[16%] h-[42px] w-[104px] rounded-[2px] bg-[#faf7f0] shadow-[0_6px_14px_-6px_rgba(8,20,12,0.4)]"
+        style={{ transform: "rotate(2deg) translateZ(-1px)" }}
       />
-      <div className="h-4" />
-      <div className="relative z-20 my-auto pr-4">
-        <CoverFoilEmblem debossed />
+      <div className="passport-leather relative flex size-full flex-col items-center justify-between overflow-hidden rounded-l-[18px] rounded-r-[6px] px-7 pb-7 pt-7">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 w-[28px]"
+          style={{
+            background:
+              "linear-gradient(270deg, rgba(12,18,52,0.5) 0%, rgba(120,142,235,0.1) 56%, rgba(8,14,42,0.44) 84%, transparent 100%)",
+          }}
+        />
+        <div className="h-4" />
+        <div className="relative z-20 my-auto pr-4">
+          <CoverFoilEmblem debossed />
+        </div>
+        <p className="relative z-10 pr-4 font-mono text-[7.5px] font-bold uppercase tracking-[0.22em] text-[#cdd6f2]/72">
+          GitHub Wrapped Builder Passport
+        </p>
       </div>
-      <p className="relative z-10 pr-4 font-mono text-[7.5px] font-bold uppercase tracking-[0.22em] text-[#cdd6f2]/72">
-        GitHub Wrapped Builder Passport
-      </p>
     </div>
   );
 }
@@ -400,6 +437,12 @@ export function Page2RightFace({
   onToggleWall: () => void;
 }) {
   const [hovered, setHovered] = useState<ContributionDay | null>(null);
+  const [flapPulse, setFlapPulse] = useState(0);
+  const [prevWallOpen, setPrevWallOpen] = useState(wallOpen);
+  if (prevWallOpen !== wallOpen) {
+    setPrevWallOpen(wallOpen);
+    setFlapPulse((n) => n + 1);
+  }
   const repos = useMemo(() => {
     const src =
       data.repos.createdInYear.length > 0
@@ -425,11 +468,22 @@ export function Page2RightFace({
     <div className="paper-coral spine-gutter-right relative flex size-full flex-col justify-between overflow-visible rounded-r-[14px] p-6 sm:p-7">
       <PerforatedEdge text="GITHUB" className="absolute bottom-8 right-2 top-8 z-10" />
 
-      {/* Repo cards visible cleanly when flap opens */}
+      {/* Soft cast shadow on coral base fading smoothly as the gatefold flap opens */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 right-0 z-[15] w-[76%] rounded-r-[14px] transition-opacity duration-[720ms] ease-[cubic-bezier(0.42,0.04,0.24,1)]"
+        style={{
+          opacity: wallOpen ? 0 : 0.44,
+          background:
+            "linear-gradient(270deg, rgba(38,12,12,0.42) 0%, rgba(38,12,12,0.16) 52%, transparent 100%)",
+        }}
+      />
+
+      {/* Repo cards settle gracefully into full clarity as the flap clears them */}
       <div
         className={cn(
-          "relative z-10 my-auto transition-opacity duration-300",
-          wallOpen ? "opacity-100" : "opacity-25",
+          "relative z-10 my-auto transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.23,1,0.32,1)]",
+          wallOpen ? "translate-y-0 opacity-100 delay-[160ms]" : "translate-y-1 opacity-30 delay-0",
         )}
       >
         {repos.length > 0 ? (
@@ -452,11 +506,11 @@ export function Page2RightFace({
         )}
       </div>
 
-      {/* Hide the click hint when flap is closed so nothing ever gets sliced! */}
+      {/* Hide the click hint when flap is closed so nothing ever gets sliced */}
       <p
         className={cn(
           "relative z-10 font-hand text-[17px] leading-none text-[#1a1917] transition-opacity duration-300",
-          wallOpen && repos.length > 0 ? "opacity-100" : "opacity-0",
+          wallOpen && repos.length > 0 ? "opacity-100 delay-[340ms]" : "opacity-0 delay-0",
         )}
         style={{ transform: "rotate(-2deg)" }}
       >
@@ -466,14 +520,14 @@ export function Page2RightFace({
       {/* Rigid 180° hinged THE WALL gatefold flap */}
       <div
         className="gatefold-hinge absolute bottom-0 right-0 top-0 z-30 w-[68%]"
-        style={{ transform: wallOpen ? "rotateY(180deg)" : "rotateY(0deg)" }}
+        style={{ transform: wallOpen ? "rotateY(180deg) translateZ(0.4px)" : "rotateY(0deg) translateZ(0.4px)" }}
       >
         <button
           type="button"
           onClick={onToggleWall}
           aria-expanded={wallOpen}
           aria-label="Open The Wall contribution calendar"
-          className="book-face paper-speckled-dark group flex flex-col justify-between overflow-hidden rounded-r-[14px] rounded-l-[4px] p-6 text-left shadow-[-10px_0_24px_-12px_rgba(12,10,8,0.55)]"
+          className="book-face book-face-front paper-speckled-dark group flex flex-col justify-between overflow-hidden rounded-r-[14px] rounded-l-[4px] p-6 text-left shadow-[-10px_0_24px_-12px_rgba(12,10,8,0.55)]"
         >
           <div className="relative z-10 mt-6">
             <p className="font-display text-[64px] uppercase leading-[0.84] tracking-[0.01em] text-[#ee6a6e]">
@@ -488,6 +542,18 @@ export function Page2RightFace({
           <p className="relative z-10 font-hand text-[19px] text-[#ee6a6e] transition-transform duration-200 group-hover:translate-x-1">
             OPEN ME &rarr;
           </p>
+          {flapPulse > 0 ? (
+            <span aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-r-[14px] rounded-l-[4px]">
+              <span
+                key={`gfs-${flapPulse}`}
+                className="gatefold-sweep-front"
+                style={{
+                  backgroundImage:
+                    "linear-gradient(90deg, rgba(255,253,245,0.2) 0%, transparent 45%, rgba(0,0,0,0.42) 100%)",
+                }}
+              />
+            </span>
+          ) : null}
         </button>
 
         <div className="book-face book-face-back paper-cream flex flex-col justify-between overflow-hidden rounded-r-[14px] rounded-l-[4px] border border-[#1a1917]/10 p-4 text-[#1a1917] shadow-[14px_0_34px_-16px_rgba(8,20,12,0.48)]">
@@ -498,7 +564,7 @@ export function Page2RightFace({
                 type="button"
                 onClick={onToggleWall}
                 aria-label="Close The Wall gatefold"
-                className="inline-flex size-5 items-center justify-center rounded-full border border-[#1a1917]/20 text-[#1a1917]/65 hover:bg-[#1a1917] hover:text-white"
+                className="inline-flex size-5 items-center justify-center rounded-full border border-[#1a1917]/20 text-[#1a1917]/65 transition-colors hover:bg-[#1a1917] hover:text-white"
               >
                 <span aria-hidden="true" className="text-[11px] leading-none">&times;</span>
               </button>
@@ -520,7 +586,7 @@ export function Page2RightFace({
                           aria-label={`${formatDay(day.date)}: ${formatNumber(day.count)} contributions`}
                           onMouseEnter={() => setHovered(day)}
                           onMouseLeave={() => setHovered(null)}
-                          className="h-[13px] w-full rounded-[1px] transition-transform hover:scale-y-125"
+                          className="h-[13px] w-full rounded-[1px] transition-transform duration-150 hover:scale-y-125"
                           style={{ backgroundColor: levelBg(day.level) }}
                         />
                       );
@@ -548,6 +614,18 @@ export function Page2RightFace({
               </span>
             </div>
           </div>
+          {flapPulse > 0 ? (
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-r-[14px] rounded-l-[4px]">
+              <div
+                key={`gbs-${flapPulse}`}
+                className="gatefold-sweep-back"
+                style={{
+                  backgroundImage:
+                    "linear-gradient(270deg, rgba(16,14,10,0.28) 0%, rgba(255,253,245,0.34) 50%, rgba(16,14,10,0.24) 100%)",
+                }}
+              />
+            </div>
+          ) : null}
         </div>
       </div>
     </div>
@@ -634,10 +712,11 @@ function PennantFlag() {
   );
 }
 
-export function Page3RightFace({ data }: { data: WrappedData }) {
+export function Page3RightFace({ data, active = true }: { data: WrappedData; active?: boolean }) {
   const bibCount = data.contributions?.total ?? data.impact.commits ?? 0;
   const longest = data.contributions?.longestStreak ?? null;
   const analogy = footstepAnalogy(bibCount);
+  const trackRatio = Math.min(1, Math.max(0, (analogy.pct * 0.9) / 100));
 
   return (
     <div className="paper-cream spine-gutter-right relative flex size-full flex-col justify-between overflow-hidden rounded-r-[14px] p-6 sm:p-7">
@@ -645,8 +724,8 @@ export function Page3RightFace({ data }: { data: WrappedData }) {
 
       <div className="relative z-10 my-auto flex items-center justify-center pr-5">
         <div
-          className="relative w-full max-w-[292px] overflow-hidden rounded-[4px] border border-[#1a1917]/10 bg-[#fbfaf6] shadow-[0_20px_36px_-18px_rgba(26,25,23,0.34)]"
-          style={{ transform: "rotate(-2deg)" }}
+          className="relative w-full max-w-[292px] overflow-hidden rounded-[4px] border border-[#1a1917]/10 bg-[#fbfaf6] shadow-[0_20px_36px_-18px_rgba(26,25,23,0.34)] transition-transform duration-700 ease-[cubic-bezier(0.23,1,0.32,1)]"
+          style={{ transform: active ? "rotate(-2deg) translateY(0)" : "rotate(-0.5deg) translateY(4px)" }}
         >
           {/* Authentic 4-corner safety-pin grommets */}
           <span aria-hidden="true" className="absolute left-2.5 top-2.5 size-1.5 rounded-full border border-[#132c21]/25 bg-[#e6dfd1]" />
@@ -673,7 +752,7 @@ export function Page3RightFace({ data }: { data: WrappedData }) {
         </div>
       </div>
 
-      {/* Right half of seamless marathon track */}
+      {/* Right half of seamless marathon track (GPU scaleX fill on arrival) */}
       <div className="relative z-10 -ml-7 mt-auto pt-4 pr-5">
         <div className="mb-1 flex justify-end pr-1">
           <PennantFlag />
@@ -681,8 +760,11 @@ export function Page3RightFace({ data }: { data: WrappedData }) {
         <div className="relative flex min-h-[42px] items-center justify-end overflow-hidden rounded-r-full border border-l-0 border-dashed border-[#1a1917]/26 bg-[#e6dfd1]/45 px-4">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-0 bg-[#6fd7b0]/42"
-            style={{ width: `${Math.min(100, Math.max(0, analogy.pct * 0.9))}%` }}
+            className="pointer-events-none absolute inset-0 origin-left bg-[#6fd7b0]/42 transition-transform duration-[880ms] ease-[cubic-bezier(0.23,1,0.32,1)]"
+            style={{
+              transform: `scaleX(${active ? trackRatio : 0})`,
+              transitionDelay: active ? "380ms" : "0ms",
+            }}
           />
           <span className="relative z-10 font-serif text-[13px] text-[#1a1917]">
             {bibCount > 0 ? `${analogy.miles} mi (${analogy.pct}% of a ${analogy.targetName}).` : "Ready for the starting line."}
@@ -808,8 +890,14 @@ export function Page4RightFace({ data }: { data: WrappedData }) {
   );
 }
 
-/* ---------- Helper Export for Page 5 Postcard ---------- */
-export function Page5Postcard({ data, revealed }: { data: WrappedData; revealed: boolean }) {
+/* ---------- Helper Export for Page 5 Postcard (GPU-only curved draw/tuck, constant size) ---------- */
+export function Page5Postcard({
+  data,
+  state,
+}: {
+  data: WrappedData;
+  state: "tucked" | "drawing" | "drawn" | "tucking";
+}) {
   const days = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
   const peakDay = data.habits.mostActiveWeekday !== null ? days[data.habits.mostActiveWeekday]! : `${data.year}`;
   const fullDay =
@@ -817,21 +905,26 @@ export function Page5Postcard({ data, revealed }: { data: WrappedData; revealed:
       ? ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"][data.habits.mostActiveWeekday]!
       : `YEAR ${data.year}`;
 
+  const stateClass =
+    state === "drawing"
+      ? "postcard-draw-out"
+      : state === "tucking"
+        ? "postcard-tuck-in"
+        : state === "drawn"
+          ? "postcard-revealed"
+          : "postcard-tucked";
+
   return (
     <div
-      className="pointer-events-none absolute transition-all duration-700 ease-[cubic-bezier(0.23,1,0.32,1)]"
-      style={{
-        right: revealed ? "14px" : "24%",
-        top: revealed ? "38px" : "-28px",
-        transform: revealed ? "rotate(4deg) scale(1)" : "rotate(-3deg) scale(0.92)",
-        opacity: revealed ? 1 : 0.92,
-      }}
+      className={cn(
+        "postcard-slot pointer-events-none absolute right-0 top-0",
+        stateClass,
+      )}
     >
       <GreetingsPostcard
         dayLabel={fullDay}
         periodLabel={data.habits.hours && data.habits.hourSampleSize > 0 ? "UTC SAMPLE" : "PEAK DAY"}
         subLabel={peakDay}
-        compact={!revealed}
       />
     </div>
   );

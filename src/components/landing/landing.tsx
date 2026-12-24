@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
 import { WrappedForm } from "@/components/landing/wrapped-form";
@@ -38,8 +39,8 @@ export function Landing({ authEnabled }: { authEnabled: boolean }) {
       setPhase("wipe");
       wipeTimer.current = window.setTimeout(() => {
         router.push(wrappedPath(destination, year));
-      }, 420);
-      loadingTimer.current = window.setTimeout(() => setPhase("loading"), 560);
+      }, 480);
+      loadingTimer.current = window.setTimeout(() => setPhase("loading"), 640);
     },
     [router],
   );
@@ -70,7 +71,7 @@ export function Landing({ authEnabled }: { authEnabled: boolean }) {
         {/* Hero: Organic Leather Passport + Archival Application Slip */}
         <section className="shell flex min-h-svh flex-col justify-center pb-16 pt-24 lg:py-20">
           <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
-            <div className="flex flex-col items-center lg:col-span-6">
+            <div className="hero-settle-book flex flex-col items-center lg:col-span-6">
               <div className="w-full max-w-[356px] sm:max-w-[376px]">
                 <PassportCover
                   displayName={previewName}
@@ -81,7 +82,7 @@ export function Landing({ authEnabled }: { authEnabled: boolean }) {
               </div>
             </div>
 
-            <div id="generate" className="scroll-mt-24 lg:col-span-6">
+            <div id="generate" className="hero-settle-slip scroll-mt-24 lg:col-span-6">
               <div className="paper-cream mx-auto max-w-[440px] overflow-hidden rounded-[6px] p-7 shadow-[0_28px_56px_-22px_rgba(6,22,12,0.58)] sm:p-9 lg:ml-auto lg:mr-0">
                 <div className="relative z-10">
                   <div className="flex items-center justify-between border-b border-[#1a1917]/14 pb-3 font-mono text-[9.5px] uppercase tracking-[0.16em] text-[#666159]">
@@ -197,23 +198,41 @@ export function Landing({ authEnabled }: { authEnabled: boolean }) {
         </div>
       </footer>
 
-      {phase === "wipe" ? (
-        <div
-          className="fixed inset-0 z-[95] grid place-items-center bg-[#1c2860]/95 text-[#f3eee5] backdrop-blur-sm"
-          role="status"
-          aria-live="polite"
-        >
-          <p className="font-display text-4xl uppercase tracking-[0.03em] sm:text-5xl">
-            Binding {previewYear}
-          </p>
-        </div>
-      ) : null}
+      <AnimatePresence>
+        {phase === "wipe" ? (
+          <motion.div
+            key="binding-wipe"
+            initial={{ opacity: 0, clipPath: "inset(0 100% 0 0)" }}
+            animate={{ opacity: 1, clipPath: "inset(0 0% 0 0)" }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.42, ease: [0.42, 0.04, 0.24, 1] }}
+            className="fixed inset-0 z-[95] grid place-items-center bg-[#1c2860] text-[#f3eee5]"
+            role="status"
+            aria-live="polite"
+          >
+            <motion.p
+              initial={{ opacity: 0, y: 12, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ duration: 0.34, delay: 0.14, ease: [0.23, 1, 0.32, 1] }}
+              className="foil-emboss font-display text-4xl uppercase tracking-[0.04em] sm:text-5xl"
+            >
+              Binding {previewYear}
+            </motion.p>
+          </motion.div>
+        ) : null}
 
-      {phase === "loading" ? (
-        <div className="fixed inset-0 z-[100] overflow-y-auto">
-          <LoadingScreen id={null} />
-        </div>
-      ) : null}
+        {phase === "loading" ? (
+          <motion.div
+            key="binding-loading"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.28, ease: [0.23, 1, 0.32, 1] }}
+            className="fixed inset-0 z-[100] overflow-y-auto"
+          >
+            <LoadingScreen id={null} />
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
     </DeskStage>
   );
 }

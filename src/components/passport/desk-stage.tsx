@@ -158,71 +158,81 @@ export function DeskStage({
       {/* Main Content Layer (z-10) */}
       <div className="relative z-10 min-h-svh w-full">{children}</div>
 
-      {/* Canopy Multiply Shadow Layer ABOVE the book (matches z-canopy blend-multiply) */}
+      {/* Canopy Shadow Layer ABOVE the book (soft radial-gradient foliage: zero live blur, zero blend readback) */}
       <div
         aria-hidden="true"
         className={cn(
-          "pointer-events-none fixed inset-0 overflow-hidden",
+          "canopy-layer pointer-events-none fixed inset-0 overflow-hidden",
           shadowOnTop ? "z-[35]" : "z-[2]",
         )}
-        style={{ mixBlendMode: "multiply" }}
       >
         <svg
           viewBox="0 0 1440 900"
           preserveAspectRatio="xMidYMid slice"
           className="canopy-multiply absolute -inset-[6%] size-[112%]"
-          style={{ filter: "blur(20px)", opacity: 0.34 }}
         >
           <defs>
+            <radialGradient id="leaf-shade" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#081f11" stopOpacity="0.22" />
+              <stop offset="52%" stopColor="#081f11" stopOpacity="0.14" />
+              <stop offset="82%" stopColor="#081f11" stopOpacity="0.04" />
+              <stop offset="100%" stopColor="#081f11" stopOpacity="0" />
+            </radialGradient>
+            <radialGradient id="leaf-shade-deep" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#06190d" stopOpacity="0.28" />
+              <stop offset="48%" stopColor="#06190d" stopOpacity="0.18" />
+              <stop offset="80%" stopColor="#06190d" stopOpacity="0.05" />
+              <stop offset="100%" stopColor="#06190d" stopOpacity="0" />
+            </radialGradient>
             <g id="ai-leaf-cluster">
-              <ellipse cx="0" cy="0" rx="56" ry="27" transform="rotate(-18)" />
-              <ellipse cx="46" cy="24" rx="50" ry="25" transform="rotate(24)" />
-              <ellipse cx="-38" cy="34" rx="44" ry="22" transform="rotate(-48)" />
-              <ellipse cx="18" cy="-40" rx="42" ry="21" transform="rotate(34)" />
+              <ellipse cx="0" cy="0" rx="88" ry="48" transform="rotate(-18)" fill="url(#leaf-shade)" />
+              <ellipse cx="64" cy="30" rx="78" ry="44" transform="rotate(24)" fill="url(#leaf-shade)" />
+              <ellipse cx="-52" cy="44" rx="70" ry="40" transform="rotate(-48)" fill="url(#leaf-shade)" />
+              <ellipse cx="26" cy="-54" rx="66" ry="38" transform="rotate(34)" fill="url(#leaf-shade)" />
             </g>
           </defs>
-          <g fill="#0c2615">
-            <use href="#ai-leaf-cluster" x="75" y="100" transform="scale(1.45)" />
-            <use href="#ai-leaf-cluster" x="170" y="210" transform="rotate(24 170 210) scale(1.2)" />
-            <path d="M 650 220 Q 720 390 615 560 T 760 880" stroke="#0c2615" strokeWidth="14" fill="none" strokeLinecap="round" />
-            <ellipse cx="645" cy="380" rx="90" ry="44" transform="rotate(-26 645 380)" />
-            <ellipse cx="725" cy="500" rx="76" ry="38" transform="rotate(14 725 500)" />
-            <ellipse cx="560" cy="535" rx="68" ry="34" transform="rotate(-38 560 535)" />
-            <ellipse cx="655" cy="650" rx="92" ry="46" transform="rotate(-12 655 650)" />
-            <ellipse cx="765" cy="610" rx="62" ry="30" transform="rotate(28 765 610)" />
-            <ellipse cx="505" cy="690" rx="78" ry="36" transform="rotate(-22 505 690)" />
-            <use href="#ai-leaf-cluster" x="890" y="540" transform="rotate(-15 890 540) scale(1.4)" />
-            <ellipse cx="1290" cy="700" rx="140" ry="70" transform="rotate(-24 1290 700)" />
-            <ellipse cx="1360" cy="180" rx="125" ry="60" transform="rotate(18 1360 180)" />
-            <ellipse cx="1180" cy="240" rx="95" ry="46" transform="rotate(-32 1180 240)" />
-            <ellipse cx="980" cy="130" rx="88" ry="40" transform="rotate(10 980 130)" />
-            <ellipse cx="140" cy="790" rx="150" ry="64" transform="rotate(16 140 790)" />
-            <ellipse cx="320" cy="840" rx="110" ry="46" transform="rotate(-14 320 840)" />
-          </g>
+          <use href="#ai-leaf-cluster" x="75" y="100" transform="scale(1.45)" />
+          <use href="#ai-leaf-cluster" x="170" y="210" transform="rotate(24 170 210) scale(1.2)" />
+          <ellipse cx="645" cy="380" rx="138" ry="76" transform="rotate(-26 645 380)" fill="url(#leaf-shade-deep)" />
+          <ellipse cx="725" cy="500" rx="116" ry="64" transform="rotate(14 725 500)" fill="url(#leaf-shade)" />
+          <ellipse cx="560" cy="535" rx="108" ry="60" transform="rotate(-38 560 535)" fill="url(#leaf-shade)" />
+          <ellipse cx="655" cy="650" rx="140" ry="78" transform="rotate(-12 655 650)" fill="url(#leaf-shade-deep)" />
+          <ellipse cx="765" cy="610" rx="96" ry="52" transform="rotate(28 765 610)" fill="url(#leaf-shade)" />
+          <ellipse cx="505" cy="690" rx="118" ry="62" transform="rotate(-22 505 690)" fill="url(#leaf-shade)" />
+          <use href="#ai-leaf-cluster" x="890" y="540" transform="rotate(-15 890 540) scale(1.4)" />
+          <ellipse cx="1290" cy="700" rx="205" ry="110" transform="rotate(-24 1290 700)" fill="url(#leaf-shade-deep)" />
+          <ellipse cx="1360" cy="180" rx="185" ry="96" transform="rotate(18 1360 180)" fill="url(#leaf-shade-deep)" />
+          <ellipse cx="1180" cy="240" rx="140" ry="76" transform="rotate(-32 1180 240)" fill="url(#leaf-shade)" />
+          <ellipse cx="980" cy="130" rx="132" ry="68" transform="rotate(10 980 130)" fill="url(#leaf-shade)" />
+          <ellipse cx="140" cy="790" rx="215" ry="102" transform="rotate(16 140 790)" fill="url(#leaf-shade-deep)" />
+          <ellipse cx="320" cy="840" rx="165" ry="78" transform="rotate(-14 320 840)" fill="url(#leaf-shade)" />
         </svg>
       </div>
 
-      {/* Canopy Soft-Light Sun Dapple Layer ABOVE the book (matches z-canopy blend-soft-light) */}
+      {/* Canopy Sun Dapple Layer ABOVE the book (soft warm radial dapples: zero live blur, zero blend readback) */}
       <div
         aria-hidden="true"
         className={cn(
-          "pointer-events-none fixed inset-0 overflow-hidden",
+          "canopy-layer pointer-events-none fixed inset-0 overflow-hidden",
           shadowOnTop ? "z-[36]" : "z-[3]",
         )}
-        style={{ mixBlendMode: "soft-light" }}
       >
         <svg
           viewBox="0 0 1440 900"
           preserveAspectRatio="xMidYMid slice"
           className="canopy-softlight absolute -inset-[5%] size-[110%]"
-          style={{ filter: "blur(26px)", opacity: 0.42 }}
         >
-          <g fill="#fff8d6">
-            <ellipse cx="520" cy="280" rx="120" ry="65" transform="rotate(-18 520 280)" />
-            <ellipse cx="860" cy="400" rx="135" ry="74" transform="rotate(12 860 400)" />
-            <ellipse cx="700" cy="680" rx="115" ry="52" transform="rotate(-14 700 680)" />
-            <ellipse cx="1150" cy="310" rx="96" ry="48" transform="rotate(22 1150 310)" />
-          </g>
+          <defs>
+            <radialGradient id="sun-dapple" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#fff8d6" stopOpacity="0.16" />
+              <stop offset="50%" stopColor="#fff8d6" stopOpacity="0.08" />
+              <stop offset="100%" stopColor="#fff8d6" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+          <ellipse cx="520" cy="280" rx="190" ry="112" transform="rotate(-18 520 280)" fill="url(#sun-dapple)" />
+          <ellipse cx="860" cy="400" rx="215" ry="125" transform="rotate(12 860 400)" fill="url(#sun-dapple)" />
+          <ellipse cx="700" cy="680" rx="185" ry="96" transform="rotate(-14 700 680)" fill="url(#sun-dapple)" />
+          <ellipse cx="1150" cy="310" rx="158" ry="88" transform="rotate(22 1150 310)" fill="url(#sun-dapple)" />
         </svg>
       </div>
     </div>

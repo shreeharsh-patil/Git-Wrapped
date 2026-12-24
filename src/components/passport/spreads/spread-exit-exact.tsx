@@ -59,8 +59,16 @@ export function ExitLeftPage({ data }: { data: WrappedData }) {
   );
 }
 
-/** Realistic scalloped metallic gold embossed seal with clean concentric spacing. */
-function GoldScallopedSeal({ year, className }: { year: number; className?: string }) {
+/** Realistic scalloped metallic gold embossed seal with subtle metallic glint sweep. */
+function GoldScallopedSeal({
+  year,
+  active,
+  className,
+}: {
+  year: number;
+  active?: boolean;
+  className?: string;
+}) {
   const teeth = 36;
   const cx = 60;
   const cy = 60;
@@ -71,7 +79,7 @@ function GoldScallopedSeal({ year, className }: { year: number; className?: stri
     points.push(`${(cx + r * Math.cos(angle)).toFixed(2)},${(cy + r * Math.sin(angle)).toFixed(2)}`);
   }
   return (
-    <div className={className} aria-label={`Renewed for ${year}`}>
+    <div className={`relative overflow-hidden rounded-full ${className ?? ""}`} aria-label={`Renewed for ${year}`}>
       <svg viewBox="0 0 120 120" className="size-[86px] drop-shadow-[0_6px_12px_rgba(64,46,10,0.3)] sm:size-[94px]">
         <defs>
           <radialGradient id="gold-foil-seal" cx="36%" cy="30%" r="70%">
@@ -108,15 +116,35 @@ function GoldScallopedSeal({ year, className }: { year: number; className?: stri
           {year}
         </text>
       </svg>
+      {active ? (
+        <span
+          aria-hidden="true"
+          className="seal-glint-sweep pointer-events-none absolute inset-y-1 left-0 w-7"
+          style={{
+            background: "linear-gradient(90deg, transparent, rgba(255,250,224,0.85), transparent)",
+          }}
+        />
+      ) : null}
     </div>
   );
 }
 
-export function ExitRightPage({ data }: { data: WrappedData }) {
+export function ExitRightPage({ data, active = true }: { data: WrappedData; active?: boolean }) {
   const { play } = useSound();
   const [restamped, setRestamped] = useState(0);
+  const [manualStamp, setManualStamp] = useState(false);
+  const [arrivalCount, setArrivalCount] = useState(active ? 1 : 0);
+  const [wasActive, setWasActive] = useState(active);
+  if (wasActive !== active) {
+    setWasActive(active);
+    if (active) {
+      setArrivalCount((n) => n + 1);
+      setManualStamp(false);
+    }
+  }
   const nextYear = data.year + 1;
   const topLang = data.languages.slices[0]?.name ?? "Unavailable";
+  const stampKey = `${arrivalCount}-${restamped}`;
 
   return (
     <div className="paper-cream spine-gutter-right relative flex size-full flex-col justify-between overflow-hidden rounded-r-[14px] p-6 sm:p-7">
@@ -151,16 +179,20 @@ export function ExitRightPage({ data }: { data: WrappedData }) {
         <button
           type="button"
           onClick={() => {
+            setManualStamp(true);
             setRestamped((n) => n + 1);
             play("stamp");
           }}
           title="Press exit stamp"
-          className="cursor-pointer transition-transform hover:scale-105 focus-visible:scale-105"
+          className="cursor-pointer transition-transform duration-150 hover:scale-105 active:scale-95 focus-visible:scale-105"
         >
           <div
-            key={restamped}
+            key={stampKey}
             className="stamp-slam ink-stamped select-none rounded-[4px] border-[2.2px] border-[#1c1b18] px-3.5 py-2 text-center text-[#1c1b18] ring-1 ring-inset ring-[#1c1b18]/50 ring-offset-2 ring-offset-[#f0ebe1]"
-            style={{ ["--stamp-rot" as string]: "-6deg" }}
+            style={{
+              ["--stamp-rot" as string]: "-6deg",
+              animationDelay: active && !manualStamp ? "420ms" : "0ms",
+            }}
           >
             <p className="font-mono text-[6px] font-bold uppercase tracking-[0.18em]">
               GitHub Wrapped
@@ -174,7 +206,7 @@ export function ExitRightPage({ data }: { data: WrappedData }) {
           </div>
         </button>
 
-        <GoldScallopedSeal year={nextYear} className="shrink-0" />
+        <GoldScallopedSeal year={nextYear} active={active} className="shrink-0" />
       </div>
     </div>
   );

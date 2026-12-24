@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import { ArchivalVolumeSticker, GreetingsPostcard } from "@/components/passport/ephemera";
 import { CoverFoilEmblem } from "@/components/passport/passport-pages-faces";
 import { cn } from "@/lib/utils";
 
 /**
  * Landing-page organic pebbled Morocco leather passport preview.
- * Mirrors the in-book FrontCoverFace with gentle pointer-reactive tilt & foil light sheen.
+ * Mirrors the in-book FrontCoverFace with zero-rerender rAF pointer tilt & foil light sheen.
  */
 export function PassportCover({
   displayName,
@@ -24,34 +24,70 @@ export function PassportCover({
   interactive?: boolean;
   className?: string;
 }) {
-  const [tilt, setTilt] = useState({ rx: 0, ry: 0, lx: 28, ly: 18, hovering: false });
+  const cardRef = useRef<HTMLDivElement>(null);
+  const sheenRef = useRef<HTMLDivElement>(null);
+  const rafRef = useRef<number | null>(null);
+  const pointerRef = useRef<{ rx: number; ry: number; lx: number; ly: number } | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
 
   const handleMove = (event: React.MouseEvent<HTMLElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
     const px = (event.clientX - rect.left) / rect.width;
     const py = (event.clientY - rect.top) / rect.height;
-    setTilt({
+    pointerRef.current = {
       rx: -(py - 0.5) * 6,
       ry: (px - 0.5) * 8,
       lx: px * 100,
       ly: py * 100,
-      hovering: true,
+    };
+    if (rafRef.current !== null) return;
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = null;
+      const p = pointerRef.current;
+      const card = cardRef.current;
+      const sheen = sheenRef.current;
+      if (!p || !card) return;
+      card.style.transition = "transform 100ms ease-out";
+      card.style.transform = `perspective(1500px) rotateX(${p.rx.toFixed(2)}deg) rotateY(${p.ry.toFixed(2)}deg) translateZ(0)`;
+      if (sheen) {
+        sheen.style.opacity = "1";
+        sheen.style.setProperty("--lx", `${p.lx.toFixed(1)}%`);
+        sheen.style.setProperty("--ly", `${p.ly.toFixed(1)}%`);
+      }
     });
   };
 
-  const resetTilt = () => setTilt({ rx: 0, ry: 0, lx: 28, ly: 18, hovering: false });
+  const resetTilt = () => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    const card = cardRef.current;
+    const sheen = sheenRef.current;
+    if (card) {
+      card.style.transition = "transform 480ms cubic-bezier(0.23, 1, 0.32, 1)";
+      card.style.transform = "perspective(1500px) rotateX(0deg) rotateY(0deg) translateZ(0)";
+    }
+    if (sheen) sheen.style.opacity = "0.45";
+  };
 
   const body = (
     <div
+      ref={cardRef}
       className={cn(
-        "relative mx-auto aspect-[0.72] w-full max-w-[356px] select-none transition-transform duration-300 ease-out sm:max-w-[376px]",
+        "relative mx-auto aspect-[0.72] w-full max-w-[356px] select-none sm:max-w-[376px]",
         interactive && "cursor-pointer",
         className,
       )}
       onMouseMove={handleMove}
       onMouseLeave={resetTilt}
       style={{
-        transform: `perspective(1500px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
+        transform: "perspective(1500px) rotateX(0deg) rotateY(0deg) translateZ(0)",
         transformStyle: "preserve-3d",
       }}
     >
@@ -73,14 +109,20 @@ export function PassportCover({
 
       {/* Leather cover body */}
       <div className="passport-leather relative z-10 flex size-full flex-col items-center justify-between overflow-hidden rounded-l-[6px] rounded-r-[18px] px-7 pb-7 pt-6 sm:px-8 sm:pb-8 sm:pt-7">
-        {/* Pointer-tracking window light sheen */}
+        {/* Pointer-tracking window light sheen (CSS custom properties — zero re-renders) */}
         <div
+          ref={sheenRef}
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 transition-opacity duration-500"
-          style={{
-            opacity: tilt.hovering ? 1 : 0.45,
-            background: `radial-gradient(circle 240px at ${tilt.lx}% ${tilt.ly}%, rgba(190, 206, 255, 0.22), transparent 68%)`,
-          }}
+          style={
+            {
+              opacity: 0.45,
+              ["--lx" as string]: "28%",
+              ["--ly" as string]: "18%",
+              background:
+                "radial-gradient(circle 240px at var(--lx) var(--ly), rgba(190, 206, 255, 0.22), transparent 68%)",
+            } as CSSProperties
+          }
         />
 
         {/* Spine crease */}

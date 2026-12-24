@@ -71,12 +71,12 @@
 }
 
 @keyframes end-poster-enter {
-  0% { opacity: 0; transform: translate3d(28px, 0, 0); }
-  100% { opacity: 1; transform: translateZ(0); }
+  0% { opacity: 0; transform: translate3d(32px, 0, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 @keyframes end-poster-enter-compact {
   0% { opacity: 0; transform: translate3d(0, 16px, 0); }
-  100% { opacity: 1; transform: translateZ(0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 @keyframes canopy-sway-a {
   0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1.02); }
@@ -88,10 +88,15 @@
   50% { transform: translate3d(-18px, 13px, 0) rotate(-1deg); }
 }
 @keyframes stamp-slam {
-  0% { opacity: 0; transform: scale(1.75) rotate(var(--stamp-rot, -7deg)); filter: blur(1.5px); }
-  56% { opacity: 0.94; transform: scale(0.95) rotate(var(--stamp-rot, -7deg)); filter: blur(0); }
-  80% { transform: scale(1.02) rotate(var(--stamp-rot, -7deg)); }
-  100% { opacity: 0.88; transform: scale(1) rotate(var(--stamp-rot, -7deg)); }
+  0% { opacity: 0; transform: scale(1.62) rotate(var(--stamp-rot, -7deg)); }
+  54% { opacity: 0.94; transform: scale(0.955) rotate(var(--stamp-rot, -7deg)); }
+  78% { transform: scale(1.015) rotate(var(--stamp-rot, -7deg)); }
+  100% { opacity: 0.9; transform: scale(1) rotate(var(--stamp-rot, -7deg)); }
+}
+@keyframes seal-glint {
+  0%, 100% { opacity: 0; transform: translateX(-140%) skewX(-22deg); }
+  18% { opacity: 0.55; }
+  48% { opacity: 0; transform: translateX(180%) skewX(-22deg); }
 }
 @keyframes sheen-sweep {
   0% { transform: translateX(-140%) skewX(-18deg); }
@@ -106,60 +111,111 @@
   100% { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
-/* Subtle vertical/depth flex simulating flexible cardstock bowing off the spine */
-@keyframes page-flex-fwd {
-  0% { transform: scaleY(1) skewY(0deg); }
-  28% { transform: scaleY(1.018) skewY(-1.8deg); }
-  52% { transform: scaleY(1.028) skewY(-0.5deg); }
-  76% { transform: scaleY(1.014) skewY(1.4deg); }
-  100% { transform: scaleY(1) skewY(0deg); }
-}
-@keyframes page-flex-bwd {
-  0% { transform: scaleY(1) skewY(0deg); }
-  28% { transform: scaleY(1.018) skewY(1.8deg); }
-  52% { transform: scaleY(1.028) skewY(0.5deg); }
-  76% { transform: scaleY(1.014) skewY(-1.4deg); }
-  100% { transform: scaleY(1) skewY(0deg); }
-}
-
-/* Moving specular light crest & curved fold shading sweeping across turning sheet */
+/* GPU-only specular light crest & curved fold shading sweeping across turning sheet (no background-position repaint!) */
 @keyframes sweep-crest-front {
   0% {
     opacity: 0;
-    background-position: 100% 0;
+    transform: translate3d(0%, 0, 0);
   }
-  20% { opacity: 0.72; }
-  62% {
+  18% { opacity: 0.68; }
+  52% {
     opacity: 0.85;
-    background-position: 0% 0;
+    transform: translate3d(-36%, 0, 0);
   }
-  100% { opacity: 0; }
+  84% { opacity: 0.28; }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, 0, 0);
+  }
 }
 @keyframes sweep-crest-back {
-  0% { opacity: 0; }
-  38% {
-    opacity: 0.8;
-    background-position: 100% 0;
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, 0, 0);
   }
-  78% {
-    opacity: 0.65;
-    background-position: 0% 0;
+  30% { opacity: 0.35; }
+  58% {
+    opacity: 0.82;
+    transform: translate3d(-14%, 0, 0);
   }
-  100% { opacity: 0; }
+  86% { opacity: 0.3; }
+  100% {
+    opacity: 0;
+    transform: translate3d(0%, 0, 0);
+  }
 }
 
-/* Cast shadow projected onto the underlying left/right pages mid-turn */
-@keyframes cast-shadow-right {
-  0% { opacity: 0; }
-  22% { opacity: 0.42; }
-  60% { opacity: 0.22; }
-  100% { opacity: 0; }
+/* Directional cast shadow projected onto the underlying resting pages mid-turn */
+@keyframes cast-shadow-fwd-right {
+  0% { opacity: 0; transform: scaleX(0.35); }
+  20% { opacity: 0.42; transform: scaleX(0.75); }
+  48% { opacity: 0.16; transform: scaleX(1); }
+  64%, 100% { opacity: 0; transform: scaleX(1); }
 }
-@keyframes cast-shadow-left {
-  0% { opacity: 0; }
-  40% { opacity: 0.24; }
-  74% { opacity: 0.4; }
-  100% { opacity: 0; }
+@keyframes cast-shadow-fwd-left {
+  0%, 36% { opacity: 0; transform: scaleX(1); }
+  58% { opacity: 0.2; transform: scaleX(0.9); }
+  80% { opacity: 0.38; transform: scaleX(0.55); }
+  100% { opacity: 0; transform: scaleX(0.3); }
+}
+@keyframes cast-shadow-bwd-left {
+  0% { opacity: 0; transform: scaleX(0.35); }
+  20% { opacity: 0.42; transform: scaleX(0.75); }
+  48% { opacity: 0.16; transform: scaleX(1); }
+  64%, 100% { opacity: 0; transform: scaleX(1); }
+}
+@keyframes cast-shadow-bwd-right {
+  0%, 36% { opacity: 0; transform: scaleX(1); }
+  58% { opacity: 0.2; transform: scaleX(0.9); }
+  80% { opacity: 0.38; transform: scaleX(0.55); }
+  100% { opacity: 0; transform: scaleX(0.3); }
+}
+
+/* GPU-only gatefold specular light crest sweeping across THE WALL flap */
+@keyframes gatefold-sweep-front {
+  0% { opacity: 0; transform: translate3d(-50%, 0, 0); }
+  25% { opacity: 0.62; }
+  60% { opacity: 0.32; transform: translate3d(0%, 0, 0); }
+  100% { opacity: 0; transform: translate3d(0%, 0, 0); }
+}
+@keyframes gatefold-sweep-back {
+  0% { opacity: 0; transform: translate3d(0%, 0, 0); }
+  42% { opacity: 0.58; }
+  78% { opacity: 0.28; transform: translate3d(-50%, 0, 0); }
+  100% { opacity: 0; transform: translate3d(-50%, 0, 0); }
+}
+
+/* Postcard draw-out / tuck-in arcs (GPU transform only — tuck always stays behind top page) */
+@keyframes postcard-draw-out {
+  0% {
+    transform: translate3d(-96px, -30px, -2.6px) rotate(-2deg) scale(0.92);
+  }
+  44% {
+    transform: translate3d(-52px, -112px, 3px) rotate(1.5deg) scale(0.97);
+  }
+  100% {
+    transform: translate3d(-14px, 38px, 2.2px) rotate(4deg) scale(1);
+  }
+}
+@keyframes postcard-tuck-in {
+  0% {
+    transform: translate3d(-14px, 38px, -2.6px) rotate(4deg) scale(1);
+    opacity: 0.92;
+  }
+  100% {
+    transform: translate3d(-96px, -30px, -2.6px) rotate(-2deg) scale(0.92);
+    opacity: 1;
+  }
+}
+
+/* Landing calm physical arrival */
+@keyframes hero-settle-book {
+  0% { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.975); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes hero-settle-slip {
+  0% { opacity: 0; transform: translate3d(0, 16px, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 @layer base {
@@ -209,10 +265,16 @@
   .canopy-multiply {
     animation: canopy-sway-a 21s ease-in-out infinite;
     will-change: transform;
+    backface-visibility: hidden;
   }
   .canopy-softlight {
     animation: canopy-sway-b 27s ease-in-out infinite;
     will-change: transform;
+    backface-visibility: hidden;
+  }
+  .canopy-layer {
+    contain: layout style;
+    transform: translate3d(0, 0, 0);
   }
 
   /* Minimal floating matte-dark action controls */
@@ -230,11 +292,14 @@
     box-shadow:
       0 1px 2px rgba(0, 0, 0, 0.2),
       0 8px 18px -10px rgba(6, 22, 12, 0.55);
-    transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+    transition: background-color 160ms ease, border-color 160ms ease, transform 140ms cubic-bezier(0.23, 1, 0.32, 1), opacity 220ms ease;
   }
   .wrapped-action-btn:hover:not(:disabled) {
     background-color: rgba(24, 25, 24, 0.94);
     border-color: rgba(255, 255, 255, 0.22);
+  }
+  .wrapped-action-btn:active:not(:disabled) {
+    transform: scale(0.95);
   }
 
   .wrapped-reveal-label {
@@ -259,6 +324,7 @@
 
   /* Organic Pebbled Morocco Bookbinding Leather */
   .passport-leather {
+    isolation: isolate;
     background-color: #2c3d8a;
     background-image:
       radial-gradient(ellipse 90% 70% at 24% 16%, rgba(120, 142, 232, 0.32), transparent 58%),
@@ -305,6 +371,7 @@
 
   /* Uncoated Archival Cardstock */
   .paper-cream {
+    isolation: isolate;
     background-color: #f0ebe1;
     position: relative;
   }
@@ -322,6 +389,7 @@
   }
 
   .paper-coral {
+    isolation: isolate;
     background-color: #ee6a6e;
     position: relative;
   }
@@ -339,6 +407,7 @@
   }
 
   .paper-yellow {
+    isolation: isolate;
     background-color: #f4cb46;
     position: relative;
   }
@@ -356,6 +425,7 @@
   }
 
   .paper-cobalt {
+    isolation: isolate;
     background-color: #3d4fd4;
     position: relative;
   }
@@ -373,6 +443,7 @@
   }
 
   .paper-speckled-dark {
+    isolation: isolate;
     background-color: #1c1b18;
     position: relative;
   }
@@ -427,12 +498,6 @@
       rgba(8, 18, 12, 0.14) 0px 4px 12px;
     border-radius: 0px;
     padding: 28px;
-    animation: end-poster-enter 0.62s cubic-bezier(0.65, 0, 0.35, 1) 0.32s both;
-  }
-  @media (max-width: 959px) {
-    .end-poster-card {
-      animation: end-poster-enter-compact 0.42s cubic-bezier(0.65, 0, 0.35, 1) 0.14s both;
-    }
   }
   .end-poster-start-btn {
     background-color: #181715;
@@ -444,50 +509,93 @@
     font-size: 14.5px;
     font-weight: 600;
     letter-spacing: -0.012em;
-    transition: background-color 0.18s ease-out, color 0.18s ease-out;
+    transition: background-color 0.18s ease-out, color 0.18s ease-out, transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
   }
   .end-poster-start-btn:hover {
     background-color: transparent;
     color: #181715;
   }
+  .end-poster-start-btn:active {
+    transform: scale(0.985);
+  }
   .end-poster-start-btn .start-btn-arrow {
-    transition: transform 0.18s ease-out;
+    transition: transform 0.18s cubic-bezier(0.23, 1, 0.32, 1);
   }
   .end-poster-start-btn:hover .start-btn-arrow {
     transform: translateX(4px);
   }
 
-  /* 3D Physical Book Engine — realistic arched curl + moving specular crest */
+  /* Responsive desktop book stage scale so spreads + open gatefold clear chevrons */
+  .passport-desktop-scale {
+    transform-origin: center center;
+  }
+  @media (min-width: 768px) and (max-width: 1023px) {
+    .passport-desktop-scale {
+      transform: scale(0.6);
+    }
+  }
+  @media (min-width: 1024px) and (max-width: 1240px) {
+    .passport-desktop-scale {
+      transform: scale(0.78);
+    }
+  }
+
+  /* 3D Physical Book Engine — rigid spine-locked perspective, Z-stacking & GPU-only lighting */
   .book-scene {
-    perspective: 2150px;
+    perspective: 1800px;
     perspective-origin: 50% 48%;
+    transition: transform 0.74s cubic-bezier(0.32, 0.04, 0.22, 1);
+    will-change: transform;
+  }
+  .book-body {
+    transform-style: preserve-3d;
+    position: relative;
+    width: 100%;
+    height: 100%;
   }
   .book-leaf {
     transform-style: preserve-3d;
     transform-origin: left center;
-    transition: transform 0.78s cubic-bezier(0.32, 0.08, 0.24, 1);
+    transition: transform var(--leaf-dur, 0.68s) cubic-bezier(0.32, 0.04, 0.22, 1) var(--leaf-delay, 0ms);
+  }
+  .book-leaf-active {
     will-change: transform;
   }
   .book-leaf-cover {
-    transition: transform 0.88s cubic-bezier(0.38, 0.06, 0.22, 1);
+    transition: transform var(--leaf-dur, 0.78s) cubic-bezier(0.36, 0.05, 0.22, 1) var(--leaf-delay, 0ms);
   }
-  .book-leaf-inner-fwd {
-    animation: page-flex-fwd 0.78s cubic-bezier(0.32, 0.08, 0.24, 1) both;
-  }
-  .book-leaf-inner-bwd {
-    animation: page-flex-bwd 0.78s cubic-bezier(0.32, 0.08, 0.24, 1) both;
+  .book-leaf-peek {
+    transition: transform 0.22s cubic-bezier(0.23, 1, 0.32, 1) 0ms;
   }
   .book-sweep-front {
-    animation: sweep-crest-front 0.78s cubic-bezier(0.32, 0.08, 0.24, 1) both;
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: 200%;
+    animation: sweep-crest-front var(--leaf-dur, 0.68s) cubic-bezier(0.32, 0.04, 0.22, 1) var(--leaf-delay, 0ms) both;
   }
   .book-sweep-back {
-    animation: sweep-crest-back 0.78s cubic-bezier(0.32, 0.08, 0.24, 1) both;
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: 200%;
+    animation: sweep-crest-back var(--leaf-dur, 0.68s) cubic-bezier(0.32, 0.04, 0.22, 1) var(--leaf-delay, 0ms) both;
   }
-  .book-cast-shadow-left {
-    animation: cast-shadow-left 0.78s cubic-bezier(0.32, 0.08, 0.24, 1) both;
+  .book-cast-fwd-right {
+    transform-origin: left center;
+    animation: cast-shadow-fwd-right var(--cast-dur, 0.68s) cubic-bezier(0.32, 0.04, 0.22, 1) var(--cast-delay, 0ms) both;
   }
-  .book-cast-shadow-right {
-    animation: cast-shadow-right 0.78s cubic-bezier(0.32, 0.08, 0.24, 1) both;
+  .book-cast-fwd-left {
+    transform-origin: right center;
+    animation: cast-shadow-fwd-left var(--cast-dur, 0.68s) cubic-bezier(0.32, 0.04, 0.22, 1) var(--cast-delay, 0ms) both;
+  }
+  .book-cast-bwd-left {
+    transform-origin: right center;
+    animation: cast-shadow-bwd-left var(--cast-dur, 0.68s) cubic-bezier(0.32, 0.04, 0.22, 1) var(--cast-delay, 0ms) both;
+  }
+  .book-cast-bwd-right {
+    transform-origin: left center;
+    animation: cast-shadow-bwd-right var(--cast-dur, 0.68s) cubic-bezier(0.32, 0.04, 0.22, 1) var(--cast-delay, 0ms) both;
   }
   .book-face {
     backface-visibility: hidden;
@@ -495,21 +603,64 @@
     position: absolute;
     inset: 0;
   }
+  .book-face-front {
+    transform: translateZ(0.25px);
+  }
   .book-face-back {
-    transform: rotateY(180deg);
+    transform: rotateY(180deg) translateZ(0.25px);
   }
   .gatefold-hinge {
     transform-style: preserve-3d;
     transform-origin: right center;
-    transition: transform 0.82s cubic-bezier(0.38, 0.06, 0.22, 1);
+    transition: transform 0.7s cubic-bezier(0.32, 0.04, 0.22, 1);
+  }
+  .gatefold-sweep-front {
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: 200%;
+    animation: gatefold-sweep-front 0.7s cubic-bezier(0.32, 0.04, 0.22, 1) both;
+  }
+  .gatefold-sweep-back {
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: 200%;
+    animation: gatefold-sweep-back 0.7s cubic-bezier(0.32, 0.04, 0.22, 1) both;
+  }
+
+  .postcard-slot {
+    transform-style: preserve-3d;
+  }
+  .postcard-tucked {
+    transform: translate3d(-96px, -30px, -2.6px) rotate(-2deg) scale(0.92);
+  }
+  .postcard-revealed {
+    transform: translate3d(-14px, 38px, 2.2px) rotate(4deg) scale(1);
+  }
+  .postcard-draw-out {
     will-change: transform;
+    animation: postcard-draw-out 0.6s cubic-bezier(0.28, 0.08, 0.22, 1) both;
+  }
+  .postcard-tuck-in {
+    will-change: transform;
+    animation: postcard-tuck-in 0.46s cubic-bezier(0.38, 0.06, 0.28, 1) both;
   }
 
   .stamp-slam {
     animation: stamp-slam 0.44s cubic-bezier(0.23, 1, 0.32, 1) both;
   }
+  .seal-glint-sweep {
+    animation: seal-glint 4.2s cubic-bezier(0.4, 0, 0.2, 1) 0.85s infinite;
+  }
   .poster-swap {
     animation: paper-settle 0.32s cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
+  .hero-settle-book {
+    animation: hero-settle-book 0.68s cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
+  .hero-settle-slip {
+    animation: hero-settle-slip 0.62s cubic-bezier(0.23, 1, 0.32, 1) 0.09s both;
   }
 }
 
@@ -547,19 +698,30 @@
 @media (prefers-reduced-motion: reduce) {
   .canopy-multiply,
   .canopy-softlight,
-  .loading-progress {
+  .loading-progress,
+  .seal-glint-sweep,
+  .stamp-slam,
+  .hero-settle-book,
+  .hero-settle-slip,
+  .postcard-draw-out,
+  .postcard-tuck-in {
     animation: none !important;
   }
+  .book-scene,
   .book-leaf,
+  .book-leaf-cover,
+  .book-leaf-peek,
   .gatefold-hinge {
     transition-duration: 0.01ms !important;
   }
-  .book-leaf-inner-fwd,
-  .book-leaf-inner-bwd,
   .book-sweep-front,
   .book-sweep-back,
-  .book-cast-shadow-left,
-  .book-cast-shadow-right {
+  .book-cast-fwd-left,
+  .book-cast-fwd-right,
+  .book-cast-bwd-left,
+  .book-cast-bwd-right,
+  .gatefold-sweep-front,
+  .gatefold-sweep-back {
     animation: none !important;
   }
 }

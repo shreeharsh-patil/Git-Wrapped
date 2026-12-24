@@ -49,10 +49,20 @@ export function LoadingScreen({ id = "main" }: { id?: string | null }) {
                 {["#293b88", "#f46b68", "#f6cc44", "#72dba9"].map((color, i) => (
                   <motion.span
                     key={color}
-                    className="size-7 rounded-full border border-[#1b1a18]/10"
+                    className="size-7 origin-bottom rounded-full border border-[#1b1a18]/10"
                     style={{ backgroundColor: color }}
-                    animate={{ y: [0, -8, 0] }}
-                    transition={{ duration: 0.9, repeat: Infinity, delay: i * 0.12, ease: "easeInOut" }}
+                    animate={{
+                      y: [0, -10, 0, 0],
+                      scaleX: [1, 0.94, 1.07, 1],
+                      scaleY: [1, 1.06, 0.92, 1],
+                    }}
+                    transition={{
+                      duration: 1.08,
+                      repeat: Infinity,
+                      delay: i * 0.14,
+                      times: [0, 0.34, 0.62, 1],
+                      ease: [0.42, 0.04, 0.24, 1],
+                    }}
                   />
                 ))}
               </div>

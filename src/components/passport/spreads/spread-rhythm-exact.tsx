@@ -168,7 +168,7 @@ export function RhythmLeftPage({ data }: { data: WrappedData }) {
   );
 }
 
-export function RhythmRightPage({ data }: { data: WrappedData }) {
+export function RhythmRightPage({ data, active = true }: { data: WrappedData; active?: boolean }) {
   const { contributions, habits } = data;
   const streakLen = contributions?.longestStreak?.length ?? 0;
   const streak = contributions?.longestStreak ?? null;
@@ -193,7 +193,7 @@ export function RhythmRightPage({ data }: { data: WrappedData }) {
             {streakLen === 1 ? "day in a row." : "days in a row."}
           </p>
 
-          {/* Clean architectural streak span ruler (replaces weird empty [1] box) */}
+          {/* Clean architectural streak span ruler */}
           <div className="mt-6 max-w-[230px]">
             <div className="flex items-center justify-between font-mono text-[7.5px] uppercase tracking-[0.12em] text-[#666159]">
               <span>{streak ? formatDay(streak.start, { month: "short", day: "numeric" }) : "No run"}</span>
@@ -204,12 +204,15 @@ export function RhythmRightPage({ data }: { data: WrappedData }) {
                 <span
                   key={i}
                   className={cn(
-                    "h-full flex-1 rounded-[1px]",
+                    "h-full flex-1 rounded-[1px] transition-opacity duration-300",
                     streakLen > 0 ? "bg-[#3c4fd6]" : "bg-[#1a1917]/12",
                   )}
                   style={
                     streakLen > 0
-                      ? { opacity: 0.35 + (i / 15) * 0.65 }
+                      ? {
+                          opacity: active ? 0.35 + (i / 15) * 0.65 : 0.14,
+                          transitionDelay: active ? `${320 + i * 26}ms` : "0ms",
+                        }
                       : undefined
                   }
                 />
@@ -218,7 +221,7 @@ export function RhythmRightPage({ data }: { data: WrappedData }) {
           </div>
         </div>
 
-        {/* WHEN YOU BUILT 7 weekday bars */}
+        {/* WHEN YOU BUILT 7 weekday bars (GPU scaleY rise from baseline on arrival) */}
         <div className="mt-6">
           <p className="font-mono text-[7.5px] uppercase tracking-[0.16em] text-[#666159]">
             When you built
@@ -232,10 +235,14 @@ export function RhythmRightPage({ data }: { data: WrappedData }) {
                   <div className="flex w-full flex-1 items-end">
                     <div
                       className={cn(
-                        "w-full rounded-[1.5px] transition-all duration-500",
+                        "w-full origin-bottom rounded-[1.5px] transition-transform duration-[540ms] ease-[cubic-bezier(0.23,1,0.32,1)]",
                         isPeak ? "bg-[#3c4fd6]" : "bg-[#3c4fd6]/22",
                       )}
-                      style={{ height: `${hPct}%` }}
+                      style={{
+                        height: `${hPct}%`,
+                        transform: `scaleY(${active ? 1 : 0.08})`,
+                        transitionDelay: active ? `${360 + idx * 36}ms` : "0ms",
+                      }}
                       title={`${SHORT_DAYS[idx]}: ${formatNumber(val)}`}
                     />
                   </div>
