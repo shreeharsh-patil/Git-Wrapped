@@ -115,6 +115,8 @@ export interface HabitStats {
 export interface DataSources {
   contributions: "graphql" | "public-calendar" | "unavailable";
   languages: LanguageMethod | "unavailable";
+  /** The public web page lists repositories without creation dates; the API includes them. */
+  repositories: "api" | "public-page";
   events: "public-events" | "unavailable" | "not-applicable";
   mergedPullRequests: "search" | "unavailable";
   authenticated: boolean;

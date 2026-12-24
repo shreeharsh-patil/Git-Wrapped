@@ -2,11 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUpRight, Check, ChevronDown, Loader2, Lock, TriangleAlert } from "lucide-react";
 import { usernameSchema } from "@/lib/validation";
-import { MIN_YEAR, maxYear, wrappedPath } from "@/lib/site";
+import { MIN_YEAR, wrappedPath } from "@/lib/site";
 import { useSound } from "@/components/audio/sound-provider";
 
 interface ProfileCheck {
@@ -25,12 +24,14 @@ type CheckState =
 
 export function WrappedForm({
   authEnabled,
+  authNotice,
   initialYear,
   onBegin,
   onUsernameChange,
   onYearChange,
 }: {
   authEnabled: boolean;
+  authNotice?: string;
   initialYear: number;
   onBegin?: (destination: string, year: number) => void;
   onUsernameChange?: (username: string) => void;
@@ -93,13 +94,25 @@ export function WrappedForm({
       : { status: "idle" };
 
   const destination = check.status === "valid" ? check.profile.login : parsed.success ? parsed.data : trimmed;
-  const prefetchLogin = parsed.success ? destination : null;
+  const loginForAuth = parsed.success ? destination : null;
+  const confirmedLogin = check.status === "valid" ? check.profile.login : null;
   const years = Array.from({ length: initialYear - MIN_YEAR + 1 }, (_, index) => initialYear - index);
 
   useEffect(() => {
-    if (!prefetchLogin) return;
-    router.prefetch(wrappedPath(prefetchLogin, year));
-  }, [prefetchLogin, router, year]);
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setSubmitting(false);
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, []);
+
+  // Prefetching builds the whole report. Doing it for every half-typed name would spend GitHub's hourly
+  // allowance in a few keystrokes, so it waits for a confirmed account and a settled year.
+  useEffect(() => {
+    if (!confirmedLogin) return;
+    const timer = window.setTimeout(() => router.prefetch(wrappedPath(confirmedLogin, year)), 400);
+    return () => window.clearTimeout(timer);
+  }, [confirmedLogin, router, year]);
 
   function onSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -225,7 +238,7 @@ export function WrappedForm({
                 exit={{ opacity: 0 }}
                 className="font-mono text-[10px] text-[#68645c]"
               >
-                Public data &middot; no sign-in required ({MIN_YEAR}&ndash;{maxYear()}).
+                Public data &middot; no sign-in required ({MIN_YEAR}&ndash;{initialYear}).
               </motion.p>
             )}
           </AnimatePresence>
@@ -245,20 +258,27 @@ export function WrappedForm({
         </button>
       </form>
 
+      {authNotice ? (
+        <p role="status" className="mt-3 text-xs font-medium text-[#d94343]">
+          {authNotice}
+        </p>
+      ) : null}
+
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-[#1b1a18]/16 pt-3 text-[11px] text-[#68645c]">
         <span>Free &middot; Direct GitHub API</span>
         {authEnabled ? (
-          <Link
+          // A plain link: this route starts a sign-in, so it must not be prefetched while someone types
+          <a
             href={
-              destination
-                ? `/api/auth/login?next=${encodeURIComponent(wrappedPath(destination, year))}`
+              loginForAuth
+                ? `/api/auth/login?next=${encodeURIComponent(wrappedPath(loginForAuth, year))}`
                 : "/api/auth/login"
             }
             className="inline-flex items-center gap-1.5 font-semibold text-[#293b88] transition-opacity hover:opacity-75"
           >
             <Lock className="size-3" aria-hidden="true" />
             Include private counts
-          </Link>
+          </a>
         ) : (
           <span className="inline-flex items-center gap-1.5">
             <Lock className="size-3" aria-hidden="true" />

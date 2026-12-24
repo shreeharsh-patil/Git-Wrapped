@@ -19,7 +19,7 @@ export const yearSchema = z.coerce
   .number()
   .int("Pick a valid year.")
   .min(MIN_YEAR, `Data is available from ${MIN_YEAR} onward.`)
-  .max(maxYear(), "That year hasn't happened yet.");
+  .refine((year) => year <= maxYear(), "That year hasn't happened yet.");
 
 export const shareFormatSchema = z.enum(["story", "square", "landscape"]);
 export type ShareFormat = z.infer<typeof shareFormatSchema>;

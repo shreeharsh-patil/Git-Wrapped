@@ -21,7 +21,7 @@ export function buildAchievements(data: WrappedData): Achievement[] {
   const issues = data.impact.issues ?? 0;
   const created = data.repos.createdCount;
 
-  if (Number.isFinite(joinedYear)) {
+  if (Number.isFinite(joinedYear) && joinedYear <= data.year) {
     earned.push({
       id: "account-created",
       title: "Member since " + joinedYear,

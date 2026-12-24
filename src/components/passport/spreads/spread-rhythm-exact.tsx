@@ -2,10 +2,19 @@
 
 import type { WrappedData } from "@/lib/types";
 import { PassportBadge, PerforatedEdge } from "@/components/passport/ephemera";
-import { cn, formatDay, formatNumber } from "@/lib/utils";
+import { cn, formatDay, formatNumber, plural } from "@/lib/utils";
 
 const FULL_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const SHORT_DAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
+
+/** One wedge of the ring. Rounded, because trigonometry differs in the last digit between server and browser. */
+function wedgePath(fromDeg: number, toDeg: number, rIn: number, rOut: number): string {
+  const at = (r: number, deg: number) => {
+    const rad = ((deg - 90) * Math.PI) / 180;
+    return `${(80 + r * Math.cos(rad)).toFixed(2)} ${(80 + r * Math.sin(rad)).toFixed(2)}`;
+  };
+  return `M ${at(rIn, fromDeg)} L ${at(rOut, fromDeg)} A ${rOut} ${rOut} 0 0 1 ${at(rOut, toDeg)} L ${at(rIn, toDeg)} A ${rIn} ${rIn} 0 0 0 ${at(rIn, fromDeg)} Z`;
+}
 
 function MoonIcon() {
   return (
@@ -38,7 +47,7 @@ function SunIcon() {
  * - Otherwise renders a real, honest 7-day radial cadence wheel (NO sad "NO SAMPLE" empty box!).
  */
 export function RhythmLeftPage({ data }: { data: WrappedData }) {
-  const { habits } = data;
+  const { contributions, habits } = data;
   const peakDayIdx = habits.mostActiveWeekday;
   const peakDayName = peakDayIdx !== null ? FULL_DAYS[peakDayIdx]! : "Steady";
 
@@ -70,39 +79,33 @@ export function RhythmLeftPage({ data }: { data: WrappedData }) {
   const orderedTotals = [1, 2, 3, 4, 5, 6, 0].map((d) => habits.weekdayTotals[d] ?? 0);
   const maxDayVal = Math.max(...orderedTotals, 1);
 
-  const headlineLine1 = peakDayIdx !== null ? `${peakDayName}s` : "Consistent";
-  const headlineLine2 = peakWindow
-    ? peakWindow.period
+  const [intro, headlineLine1, headlineLine2] = peakWindow
+    ? ["Your build sparked on", peakDayIdx !== null ? peakDayName : "Most", peakWindow.period]
     : peakDayIdx !== null
-      ? "carried you."
-      : "all year.";
+      ? ["Your build sparked on", `${peakDayName}s`, "carried you."]
+      : contributions
+        ? ["Your calendar stayed", "Quiet", "all year."]
+        : ["Your calendar is", "Unavailable", "this time."];
 
   // Build radial wedges: 24-hour clock when hourly sample exists, else 7-day real cadence ring!
   const wedges =
     hasHours && habits.hours
       ? Array.from({ length: 24 }, (_, hour) => {
-          const a0 = (hour * 15 - 90) * (Math.PI / 180);
-          const a1 = ((hour + 0.72) * 15 - 90) * (Math.PI / 180);
-          const rIn = 43;
-          const rOut = 60;
           const isPeak = peakWindow ? [0, 1, 2, 3, 4].some((o) => (peakWindow.start + o) % 24 === hour) : false;
           const count = habits.hours?.[hour] ?? 0;
           return {
             key: hour,
-            d: `M ${80 + rIn * Math.cos(a0)} ${80 + rIn * Math.sin(a0)} L ${80 + rOut * Math.cos(a0)} ${80 + rOut * Math.sin(a0)} A ${rOut} ${rOut} 0 0 1 ${80 + rOut * Math.cos(a1)} ${80 + rOut * Math.sin(a1)} L ${80 + rIn * Math.cos(a1)} ${80 + rIn * Math.sin(a1)} A ${rIn} ${rIn} 0 0 0 ${80 + rIn * Math.cos(a0)} ${80 + rIn * Math.sin(a0)} Z`,
+            d: wedgePath(hour * 15, (hour + 0.72) * 15, 43, 60),
             fill: isPeak ? "#f4cb46" : count > 0 ? "rgba(255,255,255,0.42)" : "rgba(255,255,255,0.14)",
           };
         })
       : orderedTotals.map((val, idx) => {
           const step = 360 / 7;
-          const a0 = (idx * step - 90 + 3) * (Math.PI / 180);
-          const a1 = ((idx + 1) * step - 90 - 3) * (Math.PI / 180);
-          const rIn = 42;
           const rOut = 48 + Math.round((val / maxDayVal) * 18);
           const isPeak = val === maxDayVal && val > 0;
           return {
             key: idx,
-            d: `M ${80 + rIn * Math.cos(a0)} ${80 + rIn * Math.sin(a0)} L ${80 + rOut * Math.cos(a0)} ${80 + rOut * Math.sin(a0)} A ${rOut} ${rOut} 0 0 1 ${80 + rOut * Math.cos(a1)} ${80 + rOut * Math.sin(a1)} L ${80 + rIn * Math.cos(a1)} ${80 + rIn * Math.sin(a1)} A ${rIn} ${rIn} 0 0 0 ${80 + rIn * Math.cos(a0)} ${80 + rIn * Math.sin(a0)} Z`,
+            d: wedgePath(idx * step + 3, (idx + 1) * step - 3, 42, rOut),
             fill: isPeak ? "#f4cb46" : val > 0 ? "rgba(255,255,255,0.44)" : "rgba(255,255,255,0.14)",
           };
         });
@@ -120,7 +123,7 @@ export function RhythmLeftPage({ data }: { data: WrappedData }) {
         <PassportBadge number="05" label="YOUR RHYTHM" tone="light" />
 
         <p className="mt-6 font-serif text-[16px] leading-none text-white/88">
-          Your build sparked on
+          {intro}
         </p>
         <h2 className="mt-2 font-serif text-[clamp(2.4rem,4.4vw,3.2rem)] font-normal leading-[0.94] tracking-[-0.02em] text-white">
           {headlineLine1}
@@ -152,7 +155,7 @@ export function RhythmLeftPage({ data }: { data: WrappedData }) {
             <span className="font-mono text-[7px] font-bold uppercase tracking-[0.16em] text-white/70">
               {centerKicker}
             </span>
-            <span className="mt-0.5 font-display text-[20px] leading-none tracking-[0.04em] text-[#f4cb46]">
+            <span className="mt-0.5 font-display text-[17px] leading-none tracking-[0.03em] text-[#f4cb46]">
               {centerValue}
             </span>
           </div>
@@ -161,8 +164,10 @@ export function RhythmLeftPage({ data }: { data: WrappedData }) {
 
       <p className="relative z-10 text-center font-mono text-[7.5px] tracking-[0.04em] text-white/58">
         {hasHours
-          ? `UTC clock from ${habits.hourSampleSize} recent public events.`
-          : "Seven-day cadence across the calendar year."}
+          ? `UTC clock from ${plural(habits.hourSampleSize, "recent public event")}.`
+          : contributions
+            ? "Seven-day cadence across the calendar year."
+            : "GitHub shared no contribution calendar."}
       </p>
     </div>
   );
@@ -187,7 +192,7 @@ export function RhythmRightPage({ data, active = true }: { data: WrappedData; ac
             Your longest streak
           </p>
           <p className="mt-3 font-display text-[clamp(4.2rem,7.8vw,5.8rem)] leading-[0.84] text-[#3c4fd6] tabular-nums">
-            {formatNumber(streakLen)}
+            {contributions ? formatNumber(streakLen) : "—"}
           </p>
           <p className="mt-2 font-serif text-[18px] leading-none text-[#1a1917]">
             {streakLen === 1 ? "day in a row." : "days in a row."}
@@ -229,7 +234,7 @@ export function RhythmRightPage({ data, active = true }: { data: WrappedData; ac
           <div className="mt-2.5 grid h-[74px] grid-cols-7 items-end gap-2">
             {orderedTotals.map((val, idx) => {
               const isPeak = idx === peakOrderedIdx && val > 0;
-              const hPct = maxDayVal > 0 ? Math.max(12, Math.round((val / maxDayVal) * 100)) : idx < 5 ? 36 : 18;
+              const hPct = val > 0 ? Math.max(12, Math.round((val / maxDayVal) * 100)) : 4;
               return (
                 <div key={SHORT_DAYS[idx]} className="flex h-full flex-col items-center justify-end gap-1">
                   <div className="flex w-full flex-1 items-end">

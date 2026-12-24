@@ -30,7 +30,10 @@ export default async function Image() {
           style={{
             display: "flex",
             position: "absolute",
-            inset: 24,
+            top: 24,
+            left: 24,
+            right: 24,
+            bottom: 24,
             border: "2px solid rgba(255,255,255,0.28)",
           }}
         />
@@ -57,10 +60,10 @@ export default async function Image() {
             GITHUB
           </div>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
-            <div style={{ display: "flex", fontFamily: "Anton, Impact, sans-serif", fontSize: 44, lineHeight: 0.9, color: "#dce3fb" }}>
+            <div style={{ display: "flex", fontFamily: "Anton", fontSize: 44, lineHeight: 0.9, color: "#dce3fb" }}>
               DEVELOPER
             </div>
-            <div style={{ display: "flex", fontFamily: "Anton, Impact, sans-serif", fontSize: 44, lineHeight: 0.9, color: "#dce3fb" }}>
+            <div style={{ display: "flex", fontFamily: "Anton", fontSize: 44, lineHeight: 0.9, color: "#dce3fb" }}>
               PASSPORT
             </div>
           </div>
@@ -75,10 +78,10 @@ export default async function Image() {
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", position: "relative", maxWidth: 660 }}>
-          <div style={{ display: "flex", fontFamily: "Anton, Impact, sans-serif", fontSize: 112, lineHeight: 0.86, letterSpacing: "0.01em", color: "#f3efe6" }}>
+          <div style={{ display: "flex", fontFamily: "Anton", fontSize: 112, lineHeight: 0.86, letterSpacing: "0.01em", color: "#f3efe6" }}>
             DEVELOPER
           </div>
-          <div style={{ display: "flex", fontFamily: "Anton, Impact, sans-serif", fontSize: 112, lineHeight: 0.86, letterSpacing: "0.01em", color: "#f6cc44" }}>
+          <div style={{ display: "flex", fontFamily: "Anton", fontSize: 112, lineHeight: 0.86, letterSpacing: "0.01em", color: "#f6cc44" }}>
             PASSPORT
           </div>
           <div style={{ display: "flex", marginTop: 18, fontFamily: "Instrument Serif", fontSize: 42, fontStyle: "italic", color: "#f3efe6" }}>
@@ -87,7 +90,7 @@ export default async function Image() {
         </div>
 
         <div style={{ display: "flex", fontFamily: "Space Grotesk", fontSize: 14, letterSpacing: "0.14em", textTransform: "uppercase", color: "#d5e7db", position: "relative" }}>
-          9 tactile spreads · fold-out calendar · earned postage stamps · PNG export
+          6 tactile spreads · fold-out calendar · earned postage stamps · PNG export
         </div>
       </div>
     ),

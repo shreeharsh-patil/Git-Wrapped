@@ -111,101 +111,30 @@
   100% { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
-/* GPU-only specular light crest & curved fold shading sweeping across turning sheet (no background-position repaint!) */
-@keyframes sweep-crest-front {
-  0% {
-    opacity: 0;
-    transform: translate3d(0%, 0, 0);
-  }
-  18% { opacity: 0.68; }
-  52% {
-    opacity: 0.85;
-    transform: translate3d(-36%, 0, 0);
-  }
-  84% { opacity: 0.28; }
-  100% {
-    opacity: 0;
-    transform: translate3d(-50%, 0, 0);
-  }
-}
-@keyframes sweep-crest-back {
-  0% {
-    opacity: 0;
-    transform: translate3d(-50%, 0, 0);
-  }
-  30% { opacity: 0.35; }
-  58% {
-    opacity: 0.82;
-    transform: translate3d(-14%, 0, 0);
-  }
-  86% { opacity: 0.3; }
-  100% {
-    opacity: 0;
-    transform: translate3d(0%, 0, 0);
-  }
-}
-
-/* Directional cast shadow projected onto the underlying resting pages mid-turn */
-@keyframes cast-shadow-fwd-right {
-  0% { opacity: 0; transform: scaleX(0.35); }
-  20% { opacity: 0.42; transform: scaleX(0.75); }
-  48% { opacity: 0.16; transform: scaleX(1); }
-  64%, 100% { opacity: 0; transform: scaleX(1); }
-}
-@keyframes cast-shadow-fwd-left {
-  0%, 36% { opacity: 0; transform: scaleX(1); }
-  58% { opacity: 0.2; transform: scaleX(0.9); }
-  80% { opacity: 0.38; transform: scaleX(0.55); }
-  100% { opacity: 0; transform: scaleX(0.3); }
-}
-@keyframes cast-shadow-bwd-left {
-  0% { opacity: 0; transform: scaleX(0.35); }
-  20% { opacity: 0.42; transform: scaleX(0.75); }
-  48% { opacity: 0.16; transform: scaleX(1); }
-  64%, 100% { opacity: 0; transform: scaleX(1); }
-}
-@keyframes cast-shadow-bwd-right {
-  0%, 36% { opacity: 0; transform: scaleX(1); }
-  58% { opacity: 0.2; transform: scaleX(0.9); }
-  80% { opacity: 0.38; transform: scaleX(0.55); }
-  100% { opacity: 0; transform: scaleX(0.3); }
-}
-
-/* GPU-only gatefold specular light crest sweeping across THE WALL flap */
-@keyframes gatefold-sweep-front {
-  0% { opacity: 0; transform: translate3d(-50%, 0, 0); }
-  25% { opacity: 0.62; }
-  60% { opacity: 0.32; transform: translate3d(0%, 0, 0); }
-  100% { opacity: 0; transform: translate3d(0%, 0, 0); }
-}
-@keyframes gatefold-sweep-back {
-  0% { opacity: 0; transform: translate3d(0%, 0, 0); }
-  42% { opacity: 0.58; }
-  78% { opacity: 0.28; transform: translate3d(-50%, 0, 0); }
-  100% { opacity: 0; transform: translate3d(-50%, 0, 0); }
-}
-
-/* Postcard draw-out / tuck-in arcs (GPU transform only — tuck always stays behind top page) */
+/* The postcard has to clear the top edge of the book before it can cross in front of the page. */
 @keyframes postcard-draw-out {
   0% {
-    transform: translate3d(-96px, -30px, -2.6px) rotate(-2deg) scale(0.92);
+    transform: translate3d(-96px, -30px, -8px) rotate(-2deg);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1);
   }
-  44% {
-    transform: translate3d(-52px, -112px, 3px) rotate(1.5deg) scale(0.97);
+  46% { transform: translate3d(-74px, -172px, -8px) rotate(-0.5deg); }
+  46.1% {
+    transform: translate3d(-74px, -172px, 8px) rotate(-0.5deg);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1);
   }
-  100% {
-    transform: translate3d(-14px, 38px, 2.2px) rotate(4deg) scale(1);
-  }
+  100% { transform: translate3d(-14px, 38px, 8px) rotate(4deg); }
 }
 @keyframes postcard-tuck-in {
   0% {
-    transform: translate3d(-14px, 38px, -2.6px) rotate(4deg) scale(1);
-    opacity: 0.92;
+    transform: translate3d(-14px, 38px, 8px) rotate(4deg);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
   }
-  100% {
-    transform: translate3d(-96px, -30px, -2.6px) rotate(-2deg) scale(0.92);
-    opacity: 1;
+  52% { transform: translate3d(-74px, -172px, 8px) rotate(-0.5deg); }
+  52.1% {
+    transform: translate3d(-74px, -172px, -8px) rotate(-0.5deg);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.3, 1);
   }
+  100% { transform: translate3d(-96px, -30px, -8px) rotate(-2deg); }
 }
 
 /* Landing calm physical arrival */
@@ -540,11 +469,10 @@
     }
   }
 
-  /* 3D Physical Book Engine — rigid spine-locked perspective, Z-stacking & GPU-only lighting */
+  /* Book. Transforms and opacities below are written every frame by book-engine.ts. */
   .book-scene {
-    perspective: 1800px;
-    perspective-origin: 50% 48%;
-    transition: transform 0.74s cubic-bezier(0.32, 0.04, 0.22, 1);
+    perspective: 2200px;
+    perspective-origin: 50% 46%;
     will-change: transform;
   }
   .book-body {
@@ -554,104 +482,263 @@
     height: 100%;
   }
   .book-leaf {
+    position: absolute;
+    left: 50%;
     transform-style: preserve-3d;
     transform-origin: left center;
-    transition: transform var(--leaf-dur, 0.68s) cubic-bezier(0.32, 0.04, 0.22, 1) var(--leaf-delay, 0ms);
   }
-  .book-leaf-active {
-    will-change: transform;
-  }
-  .book-leaf-cover {
-    transition: transform var(--leaf-dur, 0.78s) cubic-bezier(0.36, 0.05, 0.22, 1) var(--leaf-delay, 0ms);
-  }
-  .book-leaf-peek {
-    transition: transform 0.22s cubic-bezier(0.23, 1, 0.32, 1) 0ms;
-  }
-  .book-sweep-front {
-    position: absolute;
-    inset-block: 0;
-    left: 0;
-    width: 200%;
-    animation: sweep-crest-front var(--leaf-dur, 0.68s) cubic-bezier(0.32, 0.04, 0.22, 1) var(--leaf-delay, 0ms) both;
-  }
-  .book-sweep-back {
-    position: absolute;
-    inset-block: 0;
-    left: 0;
-    width: 200%;
-    animation: sweep-crest-back var(--leaf-dur, 0.68s) cubic-bezier(0.32, 0.04, 0.22, 1) var(--leaf-delay, 0ms) both;
-  }
-  .book-cast-fwd-right {
-    transform-origin: left center;
-    animation: cast-shadow-fwd-right var(--cast-dur, 0.68s) cubic-bezier(0.32, 0.04, 0.22, 1) var(--cast-delay, 0ms) both;
-  }
-  .book-cast-fwd-left {
-    transform-origin: right center;
-    animation: cast-shadow-fwd-left var(--cast-dur, 0.68s) cubic-bezier(0.32, 0.04, 0.22, 1) var(--cast-delay, 0ms) both;
-  }
-  .book-cast-bwd-left {
-    transform-origin: right center;
-    animation: cast-shadow-bwd-left var(--cast-dur, 0.68s) cubic-bezier(0.32, 0.04, 0.22, 1) var(--cast-delay, 0ms) both;
-  }
-  .book-cast-bwd-right {
-    transform-origin: left center;
-    animation: cast-shadow-bwd-right var(--cast-dur, 0.68s) cubic-bezier(0.32, 0.04, 0.22, 1) var(--cast-delay, 0ms) both;
-  }
+  .book-leaf-paper { inset-block: 2px; width: 400px; }
+  /* The boards overhang the pages, as on any hardcover. */
+  .book-leaf-board { inset-block: -5px; width: 409px; }
   .book-face {
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;
     position: absolute;
     inset: 0;
   }
-  .book-face-front {
-    transform: translateZ(0.25px);
+  .book-face-front { transform: translateZ(0.2px); }
+  .book-face-back { transform: rotateY(180deg) translateZ(0.2px); }
+  /* The hidden side of a resting board is painted ahead of time, unseen, so opening it is smooth. */
+  .book-leaf-board[data-lying="right"] > .book-face-back,
+  .book-leaf-board[data-lying="left"] > .book-face-front {
+    backface-visibility: visible;
+    -webkit-backface-visibility: visible;
+    opacity: 0.001;
+    pointer-events: none;
   }
-  .book-face-back {
-    transform: rotateY(180deg) translateZ(0.25px);
+  .book-leaf-board[data-lying="right"] > .book-face-back { transform: rotateY(180deg) translateZ(-0.4px); }
+  .book-leaf-board[data-lying="left"] > .book-face-front { transform: translateZ(-0.4px); }
+  /* The desk shadow already covers this; a baked-in one would swing round with the cover. */
+  .book-leaf .passport-leather {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.2),
+      inset -2px 0 8px rgba(8, 12, 38, 0.46),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.26);
   }
-  .gatefold-hinge {
-    transform-style: preserve-3d;
+  /* Page pasted onto the inside of a board, with the leather showing around it. */
+  .book-endpaper {
+    position: absolute;
+    inset: 0;
+    padding-block: 7px;
+    background: linear-gradient(180deg, #2c3d8a, #1a2558);
+  }
+  .book-endpaper-left { padding-left: 9px; border-radius: 18px 0 0 18px; }
+  .book-endpaper-right { padding-right: 9px; border-radius: 0 18px 18px 0; }
+  .book-shade {
+    position: absolute;
+    inset: 0;
+    background: #18140e;
+    opacity: 0;
+    pointer-events: none;
+    will-change: opacity;
+  }
+
+  .book-desk-shadow,
+  .flap-desk-shadow {
+    position: absolute;
+    pointer-events: none;
+    box-shadow:
+      0 2px 5px rgba(6, 22, 12, 0.34),
+      0 14px 22px -6px rgba(6, 22, 12, 0.34),
+      0 34px 58px -12px rgba(6, 22, 12, 0.5);
+  }
+  .book-desk-shadow { inset: -5px -9px; border-radius: 18px; }
+  .flap-desk-shadow {
+    inset-block: 2px;
+    left: 800px;
+    width: 270px;
+    border-radius: 14px;
+    transform: scaleX(0);
+    transform-origin: left center;
+  }
+  [data-wall="folded"] > .flap-desk-shadow { visibility: hidden; }
+
+  /* Everything the engine moves each frame gets a layer of its own, so nothing repaints. */
+  .book-desk-shadow,
+  .flap-desk-shadow,
+  .book-pocket,
+  .book-leaf,
+  .book-flap,
+  .book-spine,
+  .book-edges > div,
+  .book-cast > div { will-change: transform; }
+  .book-gutter { will-change: opacity; }
+  .book-cast,
+  .book-flap-shadow { will-change: transform, opacity; }
+
+  .book-pocket { transform-style: preserve-3d; transform-origin: left center; }
+
+  .book-edges {
+    position: absolute;
+    inset-block: 5px;
+    width: 6px;
+    overflow: hidden;
+    pointer-events: none;
+    transform: translateZ(-3.1px);
+    mask-image: linear-gradient(transparent, #000 16px, #000 calc(100% - 16px), transparent);
+  }
+  .book-edges > div {
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(90deg, #f1ebdf 0 0.8px, #c9c0ad 0.8px 1.2px);
+  }
+  .book-edges-left { left: -6px; border-radius: 8px 0 0 8px; }
+  .book-edges-right { right: -6px; border-radius: 0 8px 8px 0; }
+
+  .book-cast {
+    position: absolute;
+    inset-block: 2px;
+    width: 400px;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .book-cast > div { position: absolute; inset: 0; }
+  .book-cast-left { left: 0; border-radius: 14px 0 0 14px; }
+  .book-cast-right { left: 50%; border-radius: 0 14px 14px 0; }
+  .book-cast-left > div {
     transform-origin: right center;
-    transition: transform 0.7s cubic-bezier(0.32, 0.04, 0.22, 1);
+    background: linear-gradient(270deg, rgb(20 16 10) 0%, rgb(20 16 10 / 0.84) 64%, rgb(20 16 10 / 0.36) 86%, transparent 100%);
   }
-  .gatefold-sweep-front {
+  .book-cast-right > div {
+    transform-origin: left center;
+    background: linear-gradient(90deg, rgb(20 16 10) 0%, rgb(20 16 10 / 0.84) 64%, rgb(20 16 10 / 0.36) 86%, transparent 100%);
+  }
+  .book-spine {
+    position: absolute;
+    inset-block: -5px;
+    left: 50%;
+    width: 12px;
+    margin-left: -6px;
+    background: #1b275c;
+    pointer-events: none;
+  }
+  .book-gutter {
+    position: absolute;
+    inset-block: 0;
+    left: 50%;
+    width: 48px;
+    margin-left: -24px;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateZ(4.6px);
+    background: linear-gradient(90deg, transparent 0%, rgba(16,14,10,0.16) 46%, rgba(16,14,10,0.26) 50%, rgba(16,14,10,0.14) 54%, transparent 100%);
+  }
+
+  /* The Wall: a stiff flap hinged on the fore-edge of page 2. */
+  .book-flap,
+  .book-flap-shadow {
+    position: absolute;
+    inset-block: 2px;
+    left: 530px;
+    width: 270px;
+    transform-origin: right center;
+  }
+  .book-flap { transform-style: preserve-3d; }
+  .book-flap-shadow {
+    pointer-events: none;
+    opacity: 0;
+    background: linear-gradient(270deg, rgb(38 12 12) 0%, rgb(38 12 12 / 0.8) 60%, transparent 100%);
+  }
+  [data-wall="folded"] .book-flap,
+  [data-wall="folded"] .book-flap-shadow,
+  [data-wall="out"] .wall-folded {
+    visibility: hidden;
+  }
+
+  /* A paper leaf in the air: a copy of the page cut into strips so that it can bend. */
+  .sheet {
+    position: absolute;
+    left: 50%;
+    inset-block: 2px;
+    width: 400px;
+    transform-style: preserve-3d;
+    pointer-events: none;
+  }
+  .sheet-strip {
     position: absolute;
     inset-block: 0;
     left: 0;
-    width: 200%;
-    animation: gatefold-sweep-front 0.7s cubic-bezier(0.32, 0.04, 0.22, 1) both;
+    width: var(--strip);
+    transform-origin: left center;
+    transform-style: preserve-3d;
+    will-change: transform;
   }
-  .gatefold-sweep-back {
+  .sheet-face {
     position: absolute;
     inset-block: 0;
     left: 0;
-    width: 200%;
-    animation: gatefold-sweep-back 0.7s cubic-bezier(0.32, 0.04, 0.22, 1) both;
+    overflow-x: clip;
+    overflow-y: visible;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
   }
+  /*
+   * A parked copy stays painted, both sides, so that lifting it costs nothing. It is flattened
+   * to a single plane meanwhile, which keeps its strips out of the book's depth sorting.
+   */
+  .sheet:not(.sheet-visible) { opacity: 0.001; transform-style: flat; }
+  .sheet:not(.sheet-visible) .sheet-strip { transform-style: flat; }
+  .sheet:not(.sheet-visible) .sheet-face {
+    backface-visibility: visible;
+    -webkit-backface-visibility: visible;
+  }
+  .sheet-face-front { transform: translateZ(0.2px); }
+  .sheet-face-back { transform: rotateY(180deg) translateZ(0.2px); }
+  /* Stickers may hang over the fore-edge, so the outermost strip clips on its inner side only. */
+  .sheet-face-outer { overflow-x: visible; }
+  .sheet-face-front.sheet-face-outer { clip-path: inset(-90px -90px -90px 0); }
+  .sheet-face-back.sheet-face-outer { clip-path: inset(-90px 0 -90px -90px); }
+  .sheet-content { position: absolute; inset-block: 0; }
+  /* Frozen in the state their animations end in, so swapping copies in and out is invisible. */
+  .sheet-content * {
+    transition: none !important;
+    animation-delay: -99s !important;
+    animation-iteration-count: 1 !important;
+    animation-fill-mode: both !important;
+    animation-play-state: paused !important;
+  }
+  .sheet-shade {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    will-change: opacity;
+  }
+  /* A face is one strip wide plus a little overlap. The back face runs the other way. */
+  .sheet-shade-even { background: #18140e; }
+  .sheet-face-front > .sheet-shade-near { background: linear-gradient(90deg, #18140e, transparent var(--strip)); }
+  .sheet-face-front > .sheet-shade-far { background: linear-gradient(90deg, transparent, #18140e var(--strip)); }
+  .sheet-face-back > .sheet-shade-near { background: linear-gradient(270deg, #18140e, transparent var(--strip)); }
+  .sheet-face-back > .sheet-shade-far { background: linear-gradient(270deg, transparent, #18140e var(--strip)); }
+  .sheet-face-front.sheet-face-outer > .sheet-shade { border-radius: 0 14px 14px 0; }
+  .sheet-face-back.sheet-face-outer > .sheet-shade { border-radius: 14px 0 0 14px; }
 
   .postcard-slot {
     transform-style: preserve-3d;
   }
+  .postcard-slot { backface-visibility: hidden; }
   .postcard-tucked {
-    transform: translate3d(-96px, -30px, -2.6px) rotate(-2deg) scale(0.92);
+    transform: translate3d(-96px, -30px, -8px) rotate(-2deg);
   }
   .postcard-revealed {
-    transform: translate3d(-14px, 38px, 2.2px) rotate(4deg) scale(1);
+    transform: translate3d(-14px, 38px, 8px) rotate(4deg);
   }
   .postcard-draw-out {
+    transform: translate3d(-14px, 38px, 8px) rotate(4deg);
     will-change: transform;
-    animation: postcard-draw-out 0.6s cubic-bezier(0.28, 0.08, 0.22, 1) both;
+    animation: postcard-draw-out 0.76s linear both;
   }
   .postcard-tuck-in {
+    transform: translate3d(-96px, -30px, -8px) rotate(-2deg);
     will-change: transform;
-    animation: postcard-tuck-in 0.46s cubic-bezier(0.38, 0.06, 0.28, 1) both;
+    animation: postcard-tuck-in 0.46s linear both;
   }
 
   .stamp-slam {
     animation: stamp-slam 0.44s cubic-bezier(0.23, 1, 0.32, 1) both;
   }
   .seal-glint-sweep {
-    animation: seal-glint 4.2s cubic-bezier(0.4, 0, 0.2, 1) 0.85s infinite;
+    animation: seal-glint 2.4s cubic-bezier(0.4, 0, 0.2, 1) 0.6s 1 both;
   }
   .poster-swap {
     animation: paper-settle 0.32s cubic-bezier(0.23, 1, 0.32, 1) both;
@@ -705,23 +792,6 @@
   .hero-settle-slip,
   .postcard-draw-out,
   .postcard-tuck-in {
-    animation: none !important;
-  }
-  .book-scene,
-  .book-leaf,
-  .book-leaf-cover,
-  .book-leaf-peek,
-  .gatefold-hinge {
-    transition-duration: 0.01ms !important;
-  }
-  .book-sweep-front,
-  .book-sweep-back,
-  .book-cast-fwd-left,
-  .book-cast-fwd-right,
-  .book-cast-bwd-left,
-  .book-cast-bwd-right,
-  .gatefold-sweep-front,
-  .gatefold-sweep-back {
     animation: none !important;
   }
 }

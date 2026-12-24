@@ -35,30 +35,49 @@ function addDays(date: string, amount: number): string {
   return isoDate(parsed);
 }
 
-/** Normalizes a year of GitHub days, filling only genuinely absent calendar cells. */
-export function normalizeContributionDays(days: ContributionDay[], year: number): {
+/**
+ * Normalizes a year of GitHub days, filling only genuinely absent calendar cells.
+ * GitHub pads the current year out to December with empty cells; days that have not
+ * happened yet are dropped rather than reported as days without activity.
+ */
+export function normalizeContributionDays(
+  days: ContributionDay[],
+  year: number,
+  today: string = isoDate(new Date()),
+): {
   days: ContributionDay[];
   partialYear: boolean;
 } {
-  const inYear = days
-    .filter((day) => day.date.startsWith(`${year}-`) && Number.isFinite(day.count) && day.count >= 0)
-    .sort((a, b) => a.date.localeCompare(b.date));
+  const start = `${year}-01-01`;
+  const lastOfYear = `${year}-12-31`;
+  const valid = days.filter((day) => day.date.startsWith(`${year}-`) && Number.isFinite(day.count) && day.count >= 0);
+  // GitHub dates activity in the author's time zone, which can be a day ahead of UTC.
+  const lastActive = valid.reduce((latest, day) => (day.count > 0 && day.date > latest ? day.date : latest), start);
+  const latest = lastActive > today ? lastActive : today;
+  const end = latest < lastOfYear ? latest : lastOfYear;
+  const inYear = valid.filter((day) => day.date <= end);
 
   if (inYear.length === 0) return { days: [], partialYear: true };
 
-  const expected = daysInYear(year);
-  const byDate = new Map(inYear.map((day) => [day.date, day]));
-  const start = `${year}-01-01`;
-  const end = `${year}-12-31`;
+  const expected = Math.round((Date.parse(end) - Date.parse(start)) / 86_400_000) + 1;
+  const partialYear = end < lastOfYear;
+  const byDate = new Map<string, ContributionDay>();
+  for (const day of inYear) {
+    const existing = byDate.get(day.date);
+    if (!existing || day.count > existing.count) {
+      byDate.set(day.date, day);
+    }
+  }
+  const uniqueDays = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
   const filled: ContributionDay[] = [];
   let cursor = start;
   let guard = 0;
 
   // GitHub returns every calendar cell, so filling gaps inside a near-complete
-  // year is reconstruction of a zero-activity day, not invented activity.
-  const nearComplete = inYear.length >= expected - 15;
+  // calendar is reconstruction of a zero-activity day, not invented activity.
+  const nearComplete = uniqueDays.length >= expected - 15;
   if (!nearComplete) {
-    return { days: inYear, partialYear: true };
+    return { days: uniqueDays, partialYear: true };
   }
 
   while (cursor <= end && guard < expected + 1) {
@@ -67,7 +86,7 @@ export function normalizeContributionDays(days: ContributionDay[], year: number)
     guard += 1;
   }
 
-  return { days: filled, partialYear: false };
+  return { days: filled, partialYear };
 }
 
 export function buildContributionStats(days: ContributionDay[], year: number): ContributionStats {
@@ -81,6 +100,7 @@ export function buildContributionStats(days: ContributionDay[], year: number): C
   let longestStreak: ContributionStats["longestStreak"] = null;
   let streakStart: string | null = null;
   let streakLength = 0;
+  let previous: string | null = null;
   let weekendTotal = 0;
 
   for (const day of normalized) {
@@ -93,6 +113,13 @@ export function buildContributionStats(days: ContributionDay[], year: number): C
       if (date.getUTCDay() === 0 || date.getUTCDay() === 6) weekendTotal += day.count;
       if (!bestDay || day.count > bestDay.count) bestDay = { date: day.date, count: day.count };
     }
+
+    // An incomplete calendar can have holes, and a streak must not jump across one.
+    if (previous !== null && addDays(previous, 1) !== day.date) {
+      streakStart = null;
+      streakLength = 0;
+    }
+    previous = day.date;
 
     if (day.count > 0) {
       streakLength += 1;
@@ -128,15 +155,17 @@ export function buildContributionStats(days: ContributionDay[], year: number): C
 export function buildHabitStats(
   contributions: ContributionStats | null,
   events: { createdAt: string }[] | null,
-  isCurrentYear: boolean,
+  year: number,
 ): HabitStats {
+  const isCurrentYear = year === new Date().getUTCFullYear();
   const hours = Array.from({ length: 24 }, () => 0);
   let hourSampleSize = 0;
 
   if (events && isCurrentYear) {
     for (const event of events) {
       const parsed = new Date(event.createdAt);
-      if (Number.isNaN(parsed.getTime())) continue;
+      // The public feed reaches back about 90 days, so in January it still holds last year's events.
+      if (Number.isNaN(parsed.getTime()) || parsed.getUTCFullYear() !== year) continue;
       hours[parsed.getUTCHours()]! += 1;
       hourSampleSize += 1;
     }

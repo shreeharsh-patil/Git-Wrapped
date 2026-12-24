@@ -147,7 +147,9 @@ function scoreDefinition(definition: PersonalityDefinition, input: PersonalityIn
   const axisValue = (id: AxisId) => axes.find((axis) => axis.id === id)?.value ?? 0;
   const axisScore = axes.reduce((sum, axis) => sum + axis.value * (definition.weights[axis.id] ?? 0), 0);
   let bonus = definition.nightWeight ? (input.nightShare ?? 0) * 100 * definition.nightWeight : 0;
-  if (definition.soloWeight) bonus += (100 - axisValue("collaboration")) * definition.soloWeight;
+  // Without PR and review counts nobody can say how much someone works alone.
+  const collaborationKnown = input.pullRequests !== null || input.reviews !== null || input.issues !== null;
+  if (definition.soloWeight && collaborationKnown) bonus += (100 - axisValue("collaboration")) * definition.soloWeight;
   if (definition.issueWeight) bonus += logScore(input.issues ?? 0, 150) * definition.issueWeight;
   if (definition.reviewWeight) bonus += logScore(input.reviews ?? 0, 200) * definition.reviewWeight;
   if (definition.createdWeight) bonus += clamp(input.reposCreated * 14, 0, 100) * definition.createdWeight;

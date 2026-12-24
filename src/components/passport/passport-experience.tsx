@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, ChevronLeft, ChevronRight, Share2 } from "lucide-react";
 import type { WrappedData } from "@/lib/types";
 import { MAX_PASSPORT_PAGE, PASSPORT_PAGES } from "@/lib/chapters";
 import { useSound } from "@/components/audio/sound-provider";
+import { createBookEngine, initialLeafTransform, initialSceneTransform, type BookEngine } from "@/components/passport/book-engine";
 import { DeskStage } from "@/components/passport/desk-stage";
 import { PassportIndex } from "@/components/passport/passport-index";
 import { ShareModal } from "@/components/passport/share-modal";
@@ -23,49 +24,48 @@ import {
   Page4LeftFace,
   Page4RightFace,
   Page5Postcard,
+  WallFlapFaces,
 } from "@/components/passport/passport-pages-faces";
 import { RhythmLeftPage, RhythmRightPage } from "@/components/passport/spreads/spread-rhythm-exact";
 import { ExitLeftPage, ExitRightPage } from "@/components/passport/spreads/spread-exit-exact";
 import { cn } from "@/lib/utils";
 
-const INNER_DURATION_MS = 680;
-const COVER_DURATION_MS = 780;
+/* Turning a page changes `page`, not what is printed on it, so the faces skip that render. */
+const CoverFront = memo(FrontCoverFace);
+const CoverBack = memo(BackCoverFace);
+const YearLeft = memo(Page1LeftFace);
+const YearRight = memo(Page1RightFace);
+const BuiltLeft = memo(Page2LeftFace);
+const BuiltRight = memo(Page2RightFace);
+const OutputLeft = memo(Page3LeftFace);
+const OutputRight = memo(Page3RightFace);
+const SkillsLeft = memo(Page4LeftFace);
+const SkillsRight = memo(Page4RightFace);
+const RhythmLeft = memo(RhythmLeftPage);
+const RhythmRight = memo(RhythmRightPage);
+const ExitLeft = memo(ExitLeftPage);
+const ExitRight = memo(ExitRightPage);
+const WallFlap = memo(WallFlapFaces);
+/** A little longer than the wall takes to fold or unfold */
+const WALL_SETTLE_MS = 800;
 
-interface TurnEntry {
-  dir: "fwd" | "bwd";
-  delayMs: number;
-  durationMs: number;
-  token: number;
-}
-
-interface CastPulse {
-  id: number;
-  dir: "fwd" | "bwd";
-  durationMs: number;
-  delayMs: number;
-}
+const POSTCARD_DRAW_MS = 760;
+const POSTCARD_TUCK_MS = 460;
 
 function clampPage(page: number): number {
   if (!Number.isFinite(page)) return 0;
   return Math.max(0, Math.min(MAX_PASSPORT_PAGE, Math.trunc(page)));
 }
 
-/** Builds realistic layered cream paper-stack rim shadows proportional to stack thickness. */
-function stackEdgeShadow(count: number, side: "left" | "right"): string {
-  if (count <= 0) return "none";
-  const dir = side === "left" ? -1 : 1;
-  const layers: string[] = [];
-  for (let i = 1; i <= count; i++) {
-    const px = dir * (i * 1.6);
-    layers.push(`${px}px 0 0 ${i % 2 === 0 ? "#ded6c5" : "#efe9dc"}`);
-  }
-  return layers.join(", ");
-}
-
-/** Physical Z-offset per leaf so both unturned right stack & flipped left stack order accurately. */
-function leafStackZ(id: number): number {
-  return (3 - id) * 0.6;
-}
+/** The stacked phone layout is the `md:hidden` one; on a desktop it never needs to exist after load. */
+const PHONE_QUERY = "(max-width: 767px)";
+const subscribeToPhoneQuery = (onChange: () => void) => {
+  const query = window.matchMedia(PHONE_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+};
+const isPhoneLayout = () => window.matchMedia(PHONE_QUERY).matches;
+const usePhoneLayout = () => useSyncExternalStore(subscribeToPhoneQuery, isPhoneLayout, () => true);
 
 const mobileSpreadVariants = {
   enter: (dir: number) => ({
@@ -94,23 +94,26 @@ export function PassportExperience({
 }) {
   const startPage = clampPage(initialPage);
   const [page, setPage] = useState<number>(startPage);
+  /** The page the book lies open at, which trails `page` while a leaf is in the air */
+  const [restingPage, setRestingPage] = useState<number>(startPage);
   const [navDir, setNavDir] = useState<number>(1);
   const [indexOpen, setIndexOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [wallOpen, setWallOpen] = useState(false);
+  const [wallFacing, setWallFacing] = useState<"front" | "back" | null>(null);
   const [postcardState, setPostcardState] = useState<"tucked" | "drawn" | "drawing" | "tucking">(
     startPage === 5 ? "drawn" : "tucked",
   );
-  const [hoverSide, setHoverSide] = useState<"left" | "right" | null>(null);
-  const [turningMap, setTurningMap] = useState<Record<number, TurnEntry>>({});
-  const [castPulse, setCastPulse] = useState<CastPulse | null>(null);
+  /** Pages the book has come to rest on. Their details play in once and then stay put. */
+  const [visited, setVisited] = useState<ReadonlySet<number>>(() => new Set([startPage]));
 
-  const wallTimerRef = useRef<number | null>(null);
+  const [posterOut, setPosterOut] = useState(startPage === MAX_PASSPORT_PAGE);
+
+  const sceneRef = useRef<HTMLDivElement>(null);
+  const engineRef = useRef<BookEngine | null>(null);
   const postcardTimerRef = useRef<number | null>(null);
-  const postcardDoneTimerRef = useRef<number | null>(null);
-  const turnTimersRef = useRef<Map<number, number>>(new Map());
-  const castTimerRef = useRef<number | null>(null);
-  const turnTokenRef = useRef(0);
+  const pressRef = useRef<{ x: number; y: number } | null>(null);
+  const draggedRef = useRef(false);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const wheelAccum = useRef(0);
   const wheelIdleTimer = useRef<number | null>(null);
@@ -122,20 +125,43 @@ export function PassportExperience({
     pageRef.current = page;
   }, [page]);
 
-  const finishLeafTurn = useCallback((leafId: number, token: number) => {
-    const prevTimer = turnTimersRef.current.get(leafId);
-    if (prevTimer) {
-      window.clearTimeout(prevTimer);
-      turnTimersRef.current.delete(leafId);
-    }
-    setTurningMap((current) => {
-      const entry = current[leafId];
-      if (!entry || entry.token !== token) return current;
-      const copy = { ...current };
-      delete copy[leafId];
-      return copy;
-    });
+  const movePostcard = useCallback((to: "drawn" | "tucked") => {
+    if (postcardTimerRef.current) window.clearTimeout(postcardTimerRef.current);
+    setPostcardState(to === "drawn" ? "drawing" : "tucking");
+    postcardTimerRef.current = window.setTimeout(
+      () => setPostcardState(to),
+      to === "drawn" ? POSTCARD_DRAW_MS : POSTCARD_TUCK_MS,
+    );
   }, []);
+
+  const handleSettle = useCallback(
+    (settledPage: number) => {
+      setRestingPage(settledPage);
+      setVisited((seen) => (seen.has(settledPage) ? seen : new Set(seen).add(settledPage)));
+      // On a phone the calendar would open on top of the repositories, so there it waits to be asked.
+      if (settledPage === 2 && !isPhoneLayout()) setWallOpen(true);
+      if (settledPage === 5) movePostcard("drawn");
+    },
+    [movePostcard],
+  );
+
+  useEffect(() => {
+    if (!sceneRef.current) return;
+    const engine = createBookEngine(sceneRef.current, {
+      page: pageRef.current,
+      onSettle: handleSettle,
+      onDeskClear: () => setPosterOut(true),
+    });
+    engineRef.current = engine;
+    return () => {
+      engine.destroy();
+      engineRef.current = null;
+    };
+  }, [handleSettle]);
+
+  useEffect(() => {
+    engineRef.current?.setWall(wallOpen && page === 2);
+  }, [page, wallOpen]);
 
   const syncUrl = useCallback((nextPage: number) => {
     const url = new URL(window.location.href);
@@ -153,102 +179,45 @@ export function PassportExperience({
       const next = clampPage(target);
       if (next === prev) return;
 
-      const dir: "fwd" | "bwd" = next > prev ? "fwd" : "bwd";
-      const lo = Math.min(prev, next);
-      const hi = Math.max(prev, next);
-      const span = hi - lo;
-      const stepMs = span <= 1 ? 0 : Math.min(60, Math.round(240 / (span - 1)));
-      const nextToken = (turnTokenRef.current += 1);
-
-      // Register every leaf crossed in this flip with a staggered fan delay for multi-page jumps
-      const entries: Record<number, TurnEntry> = {};
-      let maxFinishMs = 0;
-      for (let i = lo; i < hi; i++) {
-        const orderIndex = dir === "fwd" ? i - lo : hi - 1 - i;
-        const delayMs = orderIndex * stepMs;
-        const isCover = i === 0 || i === 6;
-        const durationMs = isCover ? COVER_DURATION_MS : INNER_DURATION_MS;
-        entries[i] = { dir, delayMs, durationMs, token: nextToken };
-        maxFinishMs = Math.max(maxFinishMs, delayMs + durationMs);
-      }
-
-      setTurningMap((current) => ({ ...current, ...entries }));
-
-      for (const [key, entry] of Object.entries(entries)) {
-        const leafId = Number(key);
-        const prevTimer = turnTimersRef.current.get(leafId);
-        if (prevTimer) window.clearTimeout(prevTimer);
-        const timerId = window.setTimeout(() => {
-          finishLeafTurn(leafId, entry.token);
-        }, entry.delayMs + entry.durationMs + 160);
-        turnTimersRef.current.set(leafId, timerId);
-      }
-
-      // Directional cast shadow synchronized to the flip span
-      if (castTimerRef.current) window.clearTimeout(castTimerRef.current);
-      const castDuration = Math.min(maxFinishMs, 1080);
-      setCastPulse({ id: nextToken, dir, durationMs: castDuration, delayMs: 0 });
-      castTimerRef.current = window.setTimeout(() => setCastPulse(null), castDuration + 120);
-
-      // Gatefold timing
-      if (wallTimerRef.current) {
-        window.clearTimeout(wallTimerRef.current);
-        wallTimerRef.current = null;
-      }
-
-      // Coordinated postcard pull-out / tuck-in choreography
-      if (postcardTimerRef.current) {
-        window.clearTimeout(postcardTimerRef.current);
-        postcardTimerRef.current = null;
-      }
-      if (postcardDoneTimerRef.current) {
-        window.clearTimeout(postcardDoneTimerRef.current);
-        postcardDoneTimerRef.current = null;
-      }
-      if (next === 5 && prev !== 5) {
-        // Wait until turning leaf clears page 5 (~50% of flip), then draw postcard cleanly out of pocket
-        const drawDelay = Math.max(320, maxFinishMs - 340);
-        postcardTimerRef.current = window.setTimeout(() => {
-          setPostcardState("drawing");
-          postcardDoneTimerRef.current = window.setTimeout(() => setPostcardState("drawn"), 620);
-        }, drawDelay);
-      } else if (prev === 5 && next !== 5) {
-        setPostcardState("tucking");
-        postcardDoneTimerRef.current = window.setTimeout(() => setPostcardState("tucked"), 480);
-      } else if (next !== 5) {
-        setPostcardState("tucked");
-      }
-
-      setNavDir(dir === "fwd" ? 1 : -1);
+      engineRef.current?.goTo(next);
+      if (postcardState === "drawn" || postcardState === "drawing") movePostcard("tucked");
+      setNavDir(next > prev ? 1 : -1);
       setPage(next);
-      setHoverSide(null);
+      setWallOpen(false);
+      setPosterOut(false);
 
-      if (next !== 2) {
-        setWallOpen(false);
-      } else {
-        wallTimerRef.current = window.setTimeout(() => setWallOpen(true), Math.max(540, maxFinishMs - 40));
-      }
-
+      if (isPhoneLayout()) window.scrollTo({ top: 0 });
       syncUrl(next);
       play(next === 6 || next === 7 ? "mission" : next === 0 ? "click" : "transition");
     },
-    [finishLeafTurn, play, syncUrl],
+    [movePostcard, play, postcardState, syncUrl],
   );
 
-  // Initial mount gatefold open & cleanup
+  const goToRef = useRef(goTo);
   useEffect(() => {
-    const timers = turnTimersRef.current;
-    if (startPage === 2) {
-      wallTimerRef.current = window.setTimeout(() => setWallOpen(true), 520);
-    }
+    goToRef.current = goTo;
+  }, [goTo]);
+
+  const toggleWall = useCallback(() => {
+    play("click");
+    setWallOpen((v) => !v);
+  }, [play]);
+
+  // Like the pages, the wall changes which side is usable once it lies still
+  useEffect(() => {
+    if (page !== restingPage) return;
+    const facing = page !== 2 ? null : wallOpen ? "back" : "front";
+    const timer = window.setTimeout(() => setWallFacing(facing), WALL_SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [page, restingPage, wallOpen]);
+
+  // Landing directly on the wall spread still unfolds it
+  useEffect(() => {
+    const wallTimer = startPage === 2 ? window.setTimeout(() => setWallOpen(pageRef.current === 2 && !isPhoneLayout()), 520) : null;
     return () => {
-      if (wallTimerRef.current) window.clearTimeout(wallTimerRef.current);
+      if (wallTimer) window.clearTimeout(wallTimer);
       if (postcardTimerRef.current) window.clearTimeout(postcardTimerRef.current);
-      if (postcardDoneTimerRef.current) window.clearTimeout(postcardDoneTimerRef.current);
-      if (castTimerRef.current) window.clearTimeout(castTimerRef.current);
       if (wheelIdleTimer.current) window.clearTimeout(wheelIdleTimer.current);
-      timers.forEach((id) => window.clearTimeout(id));
-      timers.clear();
     };
   }, [startPage]);
 
@@ -257,9 +226,13 @@ export function PassportExperience({
     const onPop = () => {
       const raw = new URLSearchParams(window.location.search).get("page");
       const next = raw ? clampPage(Number(raw)) : 0;
+      setNavDir(next >= pageRef.current ? 1 : -1);
+      if (postcardTimerRef.current) window.clearTimeout(postcardTimerRef.current);
+      engineRef.current?.jumpTo(next);
       setPage(next);
-      setWallOpen(next === 2);
-      setPostcardState(next === 5 ? "drawn" : "tucked");
+      setWallOpen(false);
+      setPosterOut(false);
+      setPostcardState("tucked");
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -270,13 +243,25 @@ export function PassportExperience({
     const onWheel = (event: WheelEvent) => {
       if (indexOpen || shareOpen) return;
       if (event.ctrlKey || event.metaKey) return;
+      // The stacked layout is taller than the window and scrolls like any other page
+      if (isPhoneLayout()) return;
 
-      const delta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+      const vertical = Math.abs(event.deltaY) >= Math.abs(event.deltaX);
+      const delta = vertical ? event.deltaY : event.deltaX;
       if (Math.abs(delta) < 2) return;
+
+      const now = performance.now();
+      const doc = document.documentElement;
+      const room = delta > 0 ? doc.scrollHeight - doc.clientHeight - doc.scrollTop : doc.scrollTop;
+      if (vertical && room > 1) {
+        // In a short window, reach the end of the page first; the same swipe must not also turn it
+        wheelAccum.current = 0;
+        wheelLockUntil.current = now + 250;
+        return;
+      }
 
       event.preventDefault();
 
-      const now = performance.now();
       if (now < wheelLockUntil.current) return;
 
       wheelAccum.current += delta;
@@ -307,16 +292,19 @@ export function PassportExperience({
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
-      const target = event.target as HTMLElement | null;
+      const target = event.target instanceof Element ? event.target : null;
       if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
       if (indexOpen || shareOpen) return;
+      // Space presses whatever button has the focus
+      if (event.key === " " && target?.closest("button, a")) return;
+      // The stacked layout needs these for scrolling
+      if (isPhoneLayout() && [" ", "ArrowDown", "ArrowUp", "PageDown", "PageUp"].includes(event.key)) return;
 
-      switch (event.key) {
+      switch (event.shiftKey && event.key === " " ? "PageUp" : event.key) {
         case "ArrowRight":
         case "ArrowDown":
         case "PageDown":
         case " ":
-          if (target?.closest("button, a")) return;
           event.preventDefault();
           goTo(pageRef.current + 1);
           break;
@@ -384,123 +372,109 @@ export function PassportExperience({
 
   const handleBookMove = (event: React.MouseEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement | null;
-    if (target?.closest("a, button, [role='button'], [role='link']")) {
-      if (hoverSide !== null) setHoverSide(null);
-      return;
-    }
-    if (page === 0 || page === 7) {
-      if (hoverSide !== null) setHoverSide(null);
-      return;
-    }
     const rect = event.currentTarget.getBoundingClientRect();
     const relX = (event.clientX - rect.left) / rect.width;
-    const nextSide =
-      relX > 0.72 && page < MAX_PASSPORT_PAGE
-        ? "right"
-        : relX < 0.28 && page > 0
-          ? "left"
-          : null;
-    if (nextSide !== hoverSide) setHoverSide(nextSide);
+    const onSpread = page > 0 && page < MAX_PASSPORT_PAGE && !target?.closest("a, button, [role='button'], [role='link']");
+    engineRef.current?.peek(!onSpread ? null : relX > 0.72 ? "right" : relX < 0.28 ? "left" : null);
   };
 
+  /** Pointer position in stage px from the spine, whatever the stage's scale or offset. */
+  const fromSpine = (clientX: number) => {
+    const rect = sceneRef.current!.getBoundingClientRect();
+    return ((clientX - rect.left) / rect.width) * 800 - 400;
+  };
+
+  const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    draggedRef.current = false;
+    if (event.button !== 0 || !event.isPrimary) return;
+    if ((event.target as HTMLElement).closest('[data-book="flap"]')) return;
+    pressRef.current = { x: event.clientX, y: event.clientY };
+  };
+
+  const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (draggedRef.current && event.currentTarget.hasPointerCapture(event.pointerId)) {
+      engineRef.current?.drag(fromSpine(event.clientX));
+      return;
+    }
+    const press = pressRef.current;
+    if (!press) return;
+    const dx = event.clientX - press.x;
+    if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(event.clientY - press.y)) return;
+    pressRef.current = null;
+    const x = fromSpine(press.x);
+    // Pages only turn toward the spine
+    if (x > 0 === dx > 0) return;
+    if (!engineRef.current?.grab(x > 0 ? "right" : "left", x)) return;
+    draggedRef.current = true;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    if (wallOpen) setWallOpen(false);
+    if (x > 0 && page === 5) movePostcard("tucked");
+  };
+
+  const handlePointerEnd = (event: React.PointerEvent<HTMLDivElement>) => {
+    pressRef.current = null;
+    if (!draggedRef.current || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    event.currentTarget.releasePointerCapture(event.pointerId);
+    const next = engineRef.current?.release() ?? page;
+    if (next !== page) goTo(next);
+  };
+
+  const modalOpen = indexOpen || shareOpen;
   const currentMeta = PASSPORT_PAGES[page] ?? PASSPORT_PAGES[0]!;
 
-  const isPage3 = page === 3;
-  const isPage5 = page === 5;
-  const isPage6 = page === 6;
+  const phoneLayout = usePhoneLayout();
+
+  const seen3 = visited.has(3);
+  const seen5 = visited.has(5);
+  const seen6 = visited.has(6);
 
   const leaves = useMemo(
     () => [
       {
         id: 0,
-        isCover: true,
         front: (
           <button
             type="button"
-            onClick={() => goTo(1)}
+            onClick={() => goToRef.current(1)}
             aria-label="Open Developer Passport"
             className="block size-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f4cb46]"
           >
-            <FrontCoverFace data={data} />
+            <CoverFront data={data} />
           </button>
         ),
-        back: <Page1LeftFace data={data} />,
+        back: <YearLeft data={data} />,
       },
-      { id: 1, isCover: false, front: <Page1RightFace data={data} />, back: <Page2LeftFace data={data} /> },
+      { id: 1, front: <YearRight data={data} />, back: <BuiltLeft data={data} /> },
       {
         id: 2,
-        isCover: false,
-        front: (
-          <Page2RightFace
-            data={data}
-            wallOpen={wallOpen}
-            onToggleWall={() => {
-              if (wallTimerRef.current) {
-                window.clearTimeout(wallTimerRef.current);
-                wallTimerRef.current = null;
-              }
-              play("click");
-              setWallOpen((v) => !v);
-            }}
-          />
-        ),
-        back: <Page3LeftFace data={data} />,
+        front: <BuiltRight data={data} wallOpen={wallOpen} onToggleWall={toggleWall} />,
+        back: <OutputLeft data={data} />,
       },
-      { id: 3, isCover: false, front: <Page3RightFace data={data} active={isPage3} />, back: <Page4LeftFace data={data} /> },
-      { id: 4, isCover: false, front: <Page4RightFace data={data} />, back: <RhythmLeftPage data={data} /> },
-      { id: 5, isCover: false, front: <RhythmRightPage data={data} active={isPage5} />, back: <ExitLeftPage data={data} /> },
+      { id: 3, front: <OutputRight data={data} active={seen3} />, back: <SkillsLeft data={data} /> },
+      { id: 4, front: <SkillsRight data={data} />, back: <RhythmLeft data={data} /> },
+      { id: 5, front: <RhythmRight data={data} active={seen5} />, back: <ExitLeft data={data} /> },
       {
         id: 6,
-        isCover: true,
-        front: <ExitRightPage data={data} active={isPage6} />,
+        front: <ExitRight data={data} active={seen6} />,
         back: (
           <button
             type="button"
-            onClick={() => goTo(6)}
+            onClick={() => goToRef.current(6)}
             aria-label="Turn back to Exit spread"
             className="block size-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f4cb46]"
           >
-            <BackCoverFace />
+            <CoverBack />
           </button>
         ),
       },
     ],
-    [data, goTo, isPage3, isPage5, isPage6, play, wallOpen],
+    [data, seen3, seen5, seen6, toggleWall, wallOpen],
   );
-
-  // Exact invariant-geometry horizontal offsets for the always-800px book stage:
-  // page 0: cover [400..800] -> shift -200px so centered at 0
-  // page 2 + wallOpen: book [0..800] + flap [800..1072] -> shift -136px so centered at 0
-  // page 7: closed back cover [0..400] + 44px gap + 396px EndPosterCard -> shift -20px
-  const bookTranslateX =
-    page === 0
-      ? "-200px"
-      : page === 2 && wallOpen
-        ? "-136px"
-        : page === 7
-          ? "-20px"
-          : "0px";
-
-  const isSpreadOpen = page >= 1 && page <= 6;
-  const leftStackDepth = Math.min(page, 5);
-  const rightStackDepth = Math.max(0, Math.min(6 - page, 5));
-
-  // Desk contact shadow driven purely via GPU transform (never animates left/right layout)
-  const shadowTransform =
-    page === 0
-      ? "translate3d(200px, 0, 0) scaleX(0.5)"
-      : page === 7
-        ? "translate3d(-200px, 0, 0) scaleX(0.5)"
-        : page === 2 && wallOpen
-          ? "translate3d(136px, 0, 0) scaleX(1.34)"
-          : "translate3d(0, 0, 0) scaleX(1)";
-
-  const anyTurning = Object.keys(turningMap).length > 0;
 
   return (
     <DeskStage label="GITHUB WRAPPED" shadowOnTop={page !== 7}>
       {/* Strictly minimal 2-control top bar */}
-      <header className="pointer-events-none fixed inset-x-0 top-0 z-50 flex items-center justify-between p-6">
+      <header inert={modalOpen} className="pointer-events-none fixed inset-x-0 top-0 z-50 flex items-center justify-between p-6">
         <Link
           href="/"
           aria-label="Back to Home"
@@ -530,8 +504,7 @@ export function PassportExperience({
         type="button"
         onClick={() => goTo(page - 1)}
         aria-label="Previous page"
-        tabIndex={page > 0 ? 0 : -1}
-        aria-hidden={page === 0}
+        inert={modalOpen || page === 0}
         className={cn(
           "wrapped-action-btn fixed left-6 top-1/2 z-50 hidden size-9 -translate-y-1/2 items-center justify-center md:flex lg:left-8",
           page > 0 ? "pointer-events-auto opacity-100 scale-100" : "pointer-events-none opacity-0 scale-90",
@@ -544,8 +517,7 @@ export function PassportExperience({
         type="button"
         onClick={() => goTo(page + 1)}
         aria-label="Next page"
-        tabIndex={page < MAX_PASSPORT_PAGE ? 0 : -1}
-        aria-hidden={page === MAX_PASSPORT_PAGE}
+        inert={modalOpen || page === MAX_PASSPORT_PAGE}
         className={cn(
           "wrapped-action-btn fixed right-6 top-1/2 z-50 hidden size-9 -translate-y-1/2 items-center justify-center md:flex lg:right-8",
           page < MAX_PASSPORT_PAGE ? "pointer-events-auto opacity-100 scale-100" : "pointer-events-none opacity-0 scale-90",
@@ -557,6 +529,7 @@ export function PassportExperience({
       {/* Main Centered Stage */}
       <main
         id="main"
+        inert={modalOpen}
         className="flex min-h-svh w-full items-center justify-center overflow-x-clip px-4 pb-12 pt-20 md:px-14 md:py-16"
         onTouchStart={(event) => {
           const touch = event.touches[0];
@@ -566,7 +539,7 @@ export function PassportExperience({
           const start = touchStart.current;
           const touch = event.changedTouches[0];
           touchStart.current = null;
-          if (!start || !touch) return;
+          if (!start || !touch || draggedRef.current) return;
           const dx = touch.clientX - start.x;
           const dy = touch.clientY - start.y;
           if (Math.abs(dx) < 64 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
@@ -576,252 +549,102 @@ export function PassportExperience({
         {/* DESKTOP: Invariant-geometry 3D Book Stage + Smooth Overlay End Poster */}
         <div className="passport-desktop-scale relative hidden h-[520px] w-full max-w-[920px] items-center justify-center md:flex lg:h-[540px]">
           <div
+            ref={sceneRef}
+            data-wall="folded"
             onClick={handleBookClick}
+            onClickCapture={(event) => {
+              // The click that ends a drag is not a click
+              if (!draggedRef.current) return;
+              draggedRef.current = false;
+              event.stopPropagation();
+              event.preventDefault();
+            }}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerEnd}
+            onPointerCancel={handlePointerEnd}
+            onDragStart={(event) => event.preventDefault()}
             onMouseMove={handleBookMove}
-            onMouseLeave={() => setHoverSide(null)}
-            className={cn(
-              "book-scene relative h-[520px] w-[800px] shrink-0 lg:h-[540px]",
-              isSpreadOpen && "cursor-pointer",
-            )}
-            style={{ transform: `translate3d(${bookTranslateX}, 0, 0)` }}
+            onMouseLeave={() => engineRef.current?.peek(null)}
+            className="book-scene relative touch-pan-y select-none h-[520px] w-[800px] shrink-0 cursor-pointer lg:h-[540px]"
+            style={{ transform: initialSceneTransform(startPage) }}
           >
-            {/* GPU-composited desk contact shadow (soft multi-stop radial gradient — zero live blur pass) */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -bottom-10 inset-x-0 -top-2 origin-center rounded-[28px] transition-transform duration-[740ms] ease-[cubic-bezier(0.32,0.04,0.22,1)]"
-              style={{
-                transform: shadowTransform,
-                background:
-                  "radial-gradient(ellipse 52% 48% at center, rgba(6,22,12,0.48) 0%, rgba(6,22,12,0.24) 44%, rgba(6,22,12,0.07) 72%, transparent 94%)",
-              }}
-            />
+            {/* Shadow on the desk, as wide as whatever is lying on it */}
+            <div aria-hidden="true" data-book="desk-shadow" className="book-desk-shadow" />
+            <div aria-hidden="true" data-book="flap-desk-shadow" className="flap-desk-shadow" />
 
-            {/* 3D preserved interior stack */}
-            <div className="book-body">
-              {/* Ambient vintage postcard tucked in top pocket & drawn out on page 5 */}
+            <div data-book="body" className="book-body">
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute right-0 top-0 h-full w-1/2"
-                style={{
-                  transformStyle: "preserve-3d",
-                  opacity: page === 7 ? 0 : 1,
-                  transition: page === 7 ? "opacity 220ms ease" : "opacity 320ms ease 260ms",
-                }}
+                data-book="pocket"
+                className="book-pocket pointer-events-none absolute right-0 top-0 h-full w-1/2"
               >
                 <Page5Postcard data={data} state={postcardState} />
               </div>
 
-              {/* Hardcover outer lip + dynamic left/right cream page-stack thickness (smooth fade, no pop!) */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -inset-[5px] rounded-[18px] bg-gradient-to-b from-[#2c3d8a] to-[#1a2558] shadow-[0_24px_48px_-14px_rgba(6,22,12,0.55)]"
-                style={{
-                  transform: "translateZ(-4px)",
-                  opacity: isSpreadOpen ? 1 : 0,
-                  transition: isSpreadOpen ? "opacity 260ms ease" : "opacity 260ms ease 400ms",
-                }}
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-[3px] left-0 w-1/2 rounded-l-[13px]"
-                style={{
-                  transform: "translateZ(-3.2px)",
-                  boxShadow: stackEdgeShadow(leftStackDepth, "left"),
-                  opacity: isSpreadOpen ? 1 : 0,
-                  transition: isSpreadOpen ? "opacity 240ms ease" : "opacity 220ms ease 360ms",
-                }}
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-[3px] right-0 w-1/2 rounded-r-[13px]"
-                style={{
-                  transform: "translateZ(-3.2px)",
-                  boxShadow: stackEdgeShadow(rightStackDepth, "right"),
-                  opacity: isSpreadOpen ? 1 : 0,
-                  transition: isSpreadOpen ? "opacity 240ms ease" : "opacity 220ms ease 360ms",
-                }}
-              />
+              {/* Cut edges of the page stacks, showing just past the top sheet */}
+              <div aria-hidden="true" data-book="edges-left" className="book-edges book-edges-left">
+                <div />
+              </div>
+              <div aria-hidden="true" data-book="edges-right" className="book-edges book-edges-right">
+                <div />
+              </div>
 
-              {/* Directional cast shadow swept onto underlying resting pages mid-turn */}
-              {castPulse ? (
-                <div
-                  key={`cast-plane-${castPulse.id}`}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0"
-                  style={
-                    {
-                      transform: "translateZ(1.95px)",
-                      ["--cast-dur" as string]: `${castPulse.durationMs}ms`,
-                      ["--cast-delay" as string]: `${castPulse.delayMs}ms`,
-                    } as CSSProperties
-                  }
-                >
-                  <div
-                    className={cn(
-                      "absolute inset-y-0 left-0 w-1/2 rounded-l-[14px]",
-                      castPulse.dir === "fwd" ? "book-cast-fwd-left" : "book-cast-bwd-left",
-                    )}
-                    style={{
-                      background:
-                        "linear-gradient(270deg, rgba(16,14,10,0.48) 0%, rgba(16,14,10,0.16) 44%, transparent 88%)",
-                    }}
-                  />
-                  <div
-                    className={cn(
-                      "absolute inset-y-0 right-0 w-1/2 rounded-r-[14px]",
-                      castPulse.dir === "fwd" ? "book-cast-fwd-right" : "book-cast-bwd-right",
-                    )}
-                    style={{
-                      background:
-                        "linear-gradient(90deg, rgba(16,14,10,0.48) 0%, rgba(16,14,10,0.16) 44%, transparent 88%)",
-                    }}
-                  />
-                </div>
-              ) : null}
-
-              {/* Leaves — always permanently anchored at spine left: 50% */}
               {leaves.map((leaf) => {
-                const turned = leaf.id < page;
-                const turnEntry = turningMap[leaf.id];
-                const isTurning = Boolean(turnEntry);
-
-                const peekRight = !isTurning && !turned && leaf.id === page && hoverSide === "right";
-                const peekLeft = !isTurning && turned && leaf.id === page - 1 && hoverSide === "left";
-
-                const zIndex = isTurning && turnEntry
-                  ? 50 + (turnEntry.dir === "fwd" ? leaf.id : 10 - leaf.id)
-                  : turned
-                    ? 10 + leaf.id
-                    : 30 - leaf.id;
-
-                const baseAngle = turned
-                  ? peekLeft
-                    ? -171.5
-                    : -180
-                  : peekRight
-                    ? -8.5
-                    : 0;
-
-                const stackZ = leafStackZ(leaf.id);
-                const durMs = turnEntry?.durationMs ?? (leaf.isCover ? COVER_DURATION_MS : INNER_DURATION_MS);
-                const delayMs = turnEntry?.delayMs ?? 0;
-
+                const isCover = leaf.id === 0 || leaf.id === 6;
                 return (
                   <div
                     key={leaf.id}
                     data-leaf={leaf.id}
-                    data-turning={isTurning ? turnEntry?.dir : undefined}
-                    onTransitionEnd={(event) => {
-                      if (event.propertyName !== "transform" || event.target !== event.currentTarget) return;
-                      if (turnEntry) finishLeafTurn(leaf.id, turnEntry.token);
-                    }}
-                    className={cn(
-                      "book-leaf absolute left-1/2",
-                      leaf.isCover ? "inset-y-0 w-[400px] book-leaf-cover" : "inset-y-[2px] w-[398px]",
-                      !isTurning && "book-leaf-peek",
-                      (isTurning || peekLeft || peekRight) && "book-leaf-active",
-                    )}
-                    style={
-                      {
-                        zIndex,
-                        width: leaf.isCover ? "400px" : "398px",
-                        top: leaf.isCover ? "0px" : "2px",
-                        bottom: leaf.isCover ? "0px" : "2px",
-                        ["--leaf-dur" as string]: `${durMs}ms`,
-                        ["--leaf-delay" as string]: `${delayMs}ms`,
-                        transform: `rotateY(${baseAngle}deg) translateZ(${stackZ}px)`,
-                      } as CSSProperties
-                    }
+                    className={cn("book-leaf", isCover ? "book-leaf-board" : "book-leaf-paper")}
+                    style={{ transform: initialLeafTransform(leaf.id, startPage) }}
                   >
-                    {/* FRONT face */}
-                    <div className="book-face book-face-front">
-                      {leaf.front}
-                      {isTurning ? (
-                        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-r-[14px]">
-                          <div
-                            key={`sf-${turnEntry!.token}`}
-                            className="book-sweep-front"
-                            style={{
-                              backgroundImage:
-                                "linear-gradient(90deg, rgba(16,14,10,0.4) 0%, rgba(16,14,10,0.06) 28%, rgba(255,253,245,0.34) 50%, rgba(16,14,10,0.06) 74%, rgba(16,14,10,0.22) 100%)",
-                            }}
-                          />
-                        </div>
-                      ) : null}
-                      {peekRight ? (
-                        <div
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-y-0 right-0 w-10 rounded-r-[14px]"
-                          style={{
-                            background:
-                              "linear-gradient(270deg, rgba(255,253,245,0.28) 0%, rgba(26,25,23,0.08) 55%, transparent 100%)",
-                          }}
-                        />
-                      ) : null}
+                    {/* Only the open spread can be focused or read out. This waits for the page to land:
+                        changing it restyles both pages, which would hold up the start of the turn. */}
+                    <div className="book-face book-face-front" inert={restingPage !== leaf.id}>
+                      {leaf.id === 6 ? <div className="book-endpaper book-endpaper-right">{leaf.front}</div> : leaf.front}
+                      {isCover ? <div data-shade="" aria-hidden="true" className="book-shade rounded-r-[18px]" /> : null}
                     </div>
-
-                    {/* BACK face */}
-                    <div className="book-face book-face-back">
-                      {leaf.back}
-                      {isTurning ? (
-                        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-l-[14px]">
-                          <div
-                            key={`sb-${turnEntry!.token}`}
-                            className="book-sweep-back"
-                            style={{
-                              backgroundImage:
-                                "linear-gradient(270deg, rgba(16,14,10,0.4) 0%, rgba(16,14,10,0.06) 28%, rgba(255,253,245,0.34) 50%, rgba(16,14,10,0.06) 74%, rgba(16,14,10,0.22) 100%)",
-                            }}
-                          />
-                        </div>
-                      ) : null}
-                      {peekLeft ? (
-                        <div
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-y-0 left-0 w-10 rounded-l-[14px]"
-                          style={{
-                            background:
-                              "linear-gradient(90deg, rgba(255,253,245,0.28) 0%, rgba(26,25,23,0.08) 55%, transparent 100%)",
-                          }}
-                        />
-                      ) : null}
+                    <div className="book-face book-face-back" inert={restingPage !== leaf.id + 1}>
+                      {leaf.id === 0 ? <div className="book-endpaper book-endpaper-left">{leaf.back}</div> : leaf.back}
+                      {isCover ? <div data-shade="" aria-hidden="true" className="book-shade rounded-l-[18px]" /> : null}
                     </div>
                   </div>
                 );
               })}
 
-              {/* Persistent spine crease AO breathing subtly deeper mid-turn */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 left-1/2 w-12 -translate-x-1/2"
-                style={{
-                  transform: "translateZ(2.05px)",
-                  opacity: !isSpreadOpen ? 0 : anyTurning ? 0.85 : 0.42,
-                  transition: "opacity 280ms ease",
-                  background:
-                    "linear-gradient(90deg, transparent 0%, rgba(16,14,10,0.16) 46%, rgba(16,14,10,0.26) 50%, rgba(16,14,10,0.14) 54%, transparent 100%)",
-                }}
-              />
+              <div data-book="flap" className="book-flap">
+                <WallFlap data={data} facing={wallFacing} onToggleWall={toggleWall} />
+              </div>
+
+              {/* Shadows of whatever is in the air, falling on the pages below */}
+              <div aria-hidden="true" data-book="cast-left" className="book-cast book-cast-left">
+                <div />
+              </div>
+              <div aria-hidden="true" data-book="cast-right" className="book-cast book-cast-right">
+                <div />
+              </div>
+              <div aria-hidden="true" data-book="spine" className="book-spine" />
+              <div aria-hidden="true" data-book="flap-shadow" className="book-flap-shadow" />
+              <div aria-hidden="true" data-book="gutter" className="book-gutter" />
             </div>
           </div>
 
           {/* Absolutely positioned End Poster Card so closing the back cover (6→7 & 7→6) never snaps layout */}
           <AnimatePresence>
-            {page === 7 ? (
+            {posterOut ? (
               <motion.div
                 key="end-poster"
-                initial={{ opacity: 0, x: 40, scale: 0.985 }}
+                initial={{ opacity: 0, x: 56 }}
                 animate={{
                   opacity: 1,
                   x: 0,
-                  scale: 1,
-                  transition: { duration: 0.5, delay: 0.24, ease: [0.32, 0.04, 0.22, 1] },
+                  transition: { duration: 0.6, ease: [0.22, 0.8, 0.24, 1] },
                 }}
                 exit={{
                   opacity: 0,
-                  x: 28,
-                  scale: 0.985,
-                  transition: { duration: 0.24, ease: [0.4, 0, 1, 1] },
+                  x: 36,
+                  transition: { duration: 0.2, ease: [0.4, 0, 1, 1] },
                 }}
                 className="absolute left-1/2 top-1/2 ml-[24px] w-[396px] -translate-y-1/2"
               >
@@ -832,112 +655,114 @@ export function PassportExperience({
         </div>
 
         {/* MOBILE: Smooth overlapping directional spread transitions (no blank gap!) */}
-        <div className="relative w-full max-w-[430px] overflow-x-clip md:hidden">
-          <AnimatePresence mode="popLayout" custom={navDir} initial={false}>
-            <motion.div
-              key={page}
-              custom={navDir}
-              variants={mobileSpreadVariants}
-              initial="enter"
-              animate="center"
-              exit="exit"
-              transition={{ duration: 0.28, ease: [0.23, 1, 0.32, 1] }}
-              className="w-full"
-            >
-              {page === 0 ? (
-                <div className="mx-auto aspect-[0.72] w-full max-w-[340px]">
-                  <button
-                    type="button"
-                    onClick={() => goTo(1)}
-                    className="block size-full text-left"
-                    aria-label="Open Developer Passport"
-                  >
-                    <FrontCoverFace data={data} />
-                  </button>
-                </div>
-              ) : page === 7 ? (
-                <div className="flex flex-col items-center gap-6">
-                  <button
-                    type="button"
-                    onClick={() => goTo(6)}
-                    aria-label="Turn back to Exit spread"
-                    className="aspect-[0.72] w-full max-w-[300px]"
-                  >
-                    <BackCoverFace />
-                  </button>
-                  <EndPosterCard nextYear={data.year + 1} />
-                </div>
-              ) : (
-                <div
-                  onClick={handleBookClick}
-                  className="cursor-pointer overflow-hidden rounded-[16px] bg-[#2a3a82] p-[5px] shadow-[0_24px_48px_-14px_rgba(6,22,12,0.58)]"
-                >
-                  <div className="flex flex-col gap-0.5 overflow-hidden rounded-[12px]">
-                    {page === 1 && (
-                      <>
-                        <div className="grid min-h-[420px]"><Page1LeftFace data={data} /></div>
-                        <div className="relative grid min-h-[420px] pb-12"><Page1RightFace data={data} /></div>
-                      </>
-                    )}
-                    {page === 2 && (
-                      <>
-                        <div className="grid min-h-[340px]"><Page2LeftFace data={data} /></div>
-                        <div className="relative grid min-h-[440px]">
-                          <Page2RightFace data={data} wallOpen={wallOpen} onToggleWall={() => setWallOpen((v) => !v)} />
-                        </div>
-                      </>
-                    )}
-                    {page === 3 && (
-                      <>
-                        <div className="grid min-h-[340px]"><Page3LeftFace data={data} /></div>
-                        <div className="grid min-h-[360px]"><Page3RightFace data={data} active /></div>
-                      </>
-                    )}
-                    {page === 4 && (
-                      <>
-                        <div className="grid min-h-[360px]"><Page4LeftFace data={data} /></div>
-                        <div className="relative grid min-h-[390px] pb-8"><Page4RightFace data={data} /></div>
-                      </>
-                    )}
-                    {page === 5 && (
-                      <>
-                        <div className="grid min-h-[400px]"><RhythmLeftPage data={data} /></div>
-                        <div className="grid min-h-[390px]"><RhythmRightPage data={data} active /></div>
-                      </>
-                    )}
-                    {page === 6 && (
-                      <>
-                        <div className="grid min-h-[360px]"><ExitLeftPage data={data} /></div>
-                        <div className="grid min-h-[320px]"><ExitRightPage data={data} active /></div>
-                      </>
-                    )}
+        {phoneLayout ? (
+          <div className="relative w-full max-w-[430px] overflow-x-clip md:hidden">
+            <AnimatePresence mode="popLayout" custom={navDir} initial={false}>
+              <motion.div
+                key={page}
+                custom={navDir}
+                variants={mobileSpreadVariants}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                transition={{ duration: 0.28, ease: [0.23, 1, 0.32, 1] }}
+                className="w-full"
+              >
+                {page === 0 ? (
+                  <div className="mx-auto aspect-[0.72] w-full max-w-[340px]">
+                    <button
+                      type="button"
+                      onClick={() => goTo(1)}
+                      className="block size-full text-left"
+                      aria-label="Open Developer Passport"
+                    >
+                      <FrontCoverFace data={data} />
+                    </button>
                   </div>
-                </div>
-              )}
-            </motion.div>
-          </AnimatePresence>
+                ) : page === 7 ? (
+                  <div className="flex flex-col items-center gap-6">
+                    <button
+                      type="button"
+                      onClick={() => goTo(6)}
+                      aria-label="Turn back to Exit spread"
+                      className="aspect-[0.72] w-full max-w-[300px]"
+                    >
+                      <BackCoverFace />
+                    </button>
+                    <EndPosterCard nextYear={data.year + 1} />
+                  </div>
+                ) : (
+                  <div
+                    onClick={handleBookClick}
+                    className="cursor-pointer overflow-hidden rounded-[16px] bg-[#2a3a82] p-[5px] shadow-[0_24px_48px_-14px_rgba(6,22,12,0.58)]"
+                  >
+                    <div className="flex flex-col gap-0.5 overflow-hidden rounded-[12px]">
+                      {page === 1 && (
+                        <>
+                          <div className="grid min-h-[420px]"><Page1LeftFace data={data} /></div>
+                          <div className="relative grid min-h-[420px] pb-12"><Page1RightFace data={data} /></div>
+                        </>
+                      )}
+                      {page === 2 && (
+                        <>
+                          <div className="grid min-h-[340px]"><Page2LeftFace data={data} /></div>
+                          <div className="relative grid min-h-[440px]">
+                            <Page2RightFace data={data} wallOpen={wallOpen} onToggleWall={toggleWall} />
+                          </div>
+                        </>
+                      )}
+                      {page === 3 && (
+                        <>
+                          <div className="grid min-h-[340px]"><Page3LeftFace data={data} /></div>
+                          <div className="grid min-h-[360px]"><Page3RightFace data={data} active /></div>
+                        </>
+                      )}
+                      {page === 4 && (
+                        <>
+                          <div className="grid min-h-[360px]"><Page4LeftFace data={data} /></div>
+                          <div className="relative grid min-h-[390px] pb-8"><Page4RightFace data={data} /></div>
+                        </>
+                      )}
+                      {page === 5 && (
+                        <>
+                          <div className="grid min-h-[400px]"><RhythmLeftPage data={data} /></div>
+                          <div className="grid min-h-[390px]"><RhythmRightPage data={data} active /></div>
+                        </>
+                      )}
+                      {page === 6 && (
+                        <>
+                          <div className="grid min-h-[360px]"><ExitLeftPage data={data} /></div>
+                          <div className="grid min-h-[320px]"><ExitRightPage data={data} active /></div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </motion.div>
+            </AnimatePresence>
 
-          <div className="mt-5 flex items-center justify-between md:hidden">
-            <button
-              type="button"
-              onClick={() => goTo(page - 1)}
-              disabled={page === 0}
-              aria-label="Previous page"
-              className="wrapped-action-btn inline-flex items-center gap-1.5 px-3.5 text-xs disabled:opacity-30"
-            >
-              <ChevronLeft className="size-3.5" aria-hidden="true" /> Prev
-            </button>
-            <button
-              type="button"
-              onClick={() => goTo(page + 1)}
-              disabled={page === MAX_PASSPORT_PAGE}
-              aria-label="Next page"
-              className="wrapped-action-btn inline-flex items-center gap-1.5 px-3.5 text-xs disabled:opacity-30"
-            >
-              Next <ChevronRight className="size-3.5" aria-hidden="true" />
-            </button>
+            <div className="mt-5 flex items-center justify-between md:hidden">
+              <button
+                type="button"
+                onClick={() => goTo(page - 1)}
+                disabled={page === 0}
+                aria-label="Previous page"
+                className="wrapped-action-btn inline-flex items-center gap-1.5 px-3.5 text-xs disabled:opacity-30"
+              >
+                <ChevronLeft className="size-3.5" aria-hidden="true" /> Prev
+              </button>
+              <button
+                type="button"
+                onClick={() => goTo(page + 1)}
+                disabled={page === MAX_PASSPORT_PAGE}
+                aria-label="Next page"
+                className="wrapped-action-btn inline-flex items-center gap-1.5 px-3.5 text-xs disabled:opacity-30"
+              >
+                Next <ChevronRight className="size-3.5" aria-hidden="true" />
+              </button>
+            </div>
           </div>
-        </div>
+        ) : null}
       </main>
 
       <p aria-live="polite" className="sr-only">

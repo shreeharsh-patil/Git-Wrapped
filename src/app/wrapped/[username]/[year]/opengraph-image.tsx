@@ -22,7 +22,7 @@ function FallbackCard() {
         backgroundColor: "#2d7a4c",
         backgroundImage: "linear-gradient(140deg, #276e43 0%, #2d7a4c 52%, #1d5735 100%)",
         color: "#f3efe6",
-        fontFamily: "Anton, Impact, sans-serif",
+        fontFamily: "Anton",
       }}
     >
       <div style={{ display: "flex", fontFamily: "Space Grotesk", fontSize: 16, letterSpacing: "0.24em", textTransform: "uppercase", color: "#f6cc44" }}>
@@ -36,7 +36,7 @@ function FallbackCard() {
         </div>
       </div>
       <div style={{ display: "flex", fontFamily: "Space Grotesk", fontSize: 15, letterSpacing: "0.14em", textTransform: "uppercase", color: "#d5e7db" }}>
-        Real GitHub data · 9 spreads · Not affiliated with GitHub or Google
+        Real GitHub data · 6 spreads · Not affiliated with GitHub or Google
       </div>
     </div>
   );

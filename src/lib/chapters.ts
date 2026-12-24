@@ -27,7 +27,7 @@ export const PASSPORT_PAGES: ChapterMeta[] = [
   { index: 4, title: "What It Took", short: "Skills", district: "Visas", scene: "Code volume, stacks & visa stamps", accent: "#f7cf48", ink: "#1e1d1a" },
   { index: 5, title: "Your Rhythm", short: "Rhythm", district: "Clock", scene: "Peak clock, streak & weekday bars", accent: "#4556e3", ink: "#f2ede3" },
   { index: 6, title: "Exit Year", short: "Exit", district: "Seal", scene: "Summary pills, exit stamp & gold seal", accent: "#e8c664", ink: "#1e1d1a" },
-  { index: 7, title: "Next Chapter", short: "2027", district: "Poster", scene: "Leather back cover & next-year poster", accent: "#f3dec2", ink: "#141413" },
+  { index: 7, title: "Next Chapter", short: "Next", district: "Poster", scene: "Leather back cover & next-year poster", accent: "#f3dec2", ink: "#141413" },
 ];
 
 export const CHAPTERS: ChapterMeta[] = PASSPORT_PAGES.filter((page) => page.index >= 1 && page.index <= 6);

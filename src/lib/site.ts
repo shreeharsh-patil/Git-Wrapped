@@ -11,7 +11,7 @@ export const SITE = {
 export const MIN_YEAR = 2008;
 
 export function maxYear(): number {
-  return new Date().getFullYear();
+  return new Date().getUTCFullYear();
 }
 
 export function wrappedPath(login: string, year: number): string {

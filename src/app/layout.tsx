@@ -109,7 +109,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#329565",
+  themeColor: "#2e845a",
   colorScheme: "light",
 };
 
@@ -117,10 +117,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
+      data-scroll-behavior="smooth"
       data-motion="force"
       className={`${anton.variable} ${fraunces.variable} ${spaceMono.variable} ${interTight.variable} ${permanentMarker.variable} ${archivo.variable} ${inter.variable}`}
     >
-      <body className="min-h-svh bg-[#329565] font-sans text-[#1c1c1c] antialiased">
+      <body className="min-h-svh bg-[#2e845a] font-sans text-[#1c1c1c] antialiased">
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[120] focus:rounded-full focus:bg-[#1f1f1f] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-[#fcfcfc]"

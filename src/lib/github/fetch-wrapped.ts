@@ -66,7 +66,7 @@ const CONTRIBUTIONS_QUERY = /* GraphQL */ `
             }
           }
         }
-        commitContributionsByRepository(maxRepositories: 25) {
+        commitContributionsByRepository(maxRepositories: 100) {
           repository {
             name
             nameWithOwner
@@ -75,6 +75,7 @@ const CONTRIBUTIONS_QUERY = /* GraphQL */ `
             forkCount
             description
             isFork
+            isPrivate
             createdAt
             pushedAt
             primaryLanguage {
@@ -84,6 +85,28 @@ const CONTRIBUTIONS_QUERY = /* GraphQL */ `
           }
           contributions {
             totalCount
+          }
+        }
+        issueContributionsByRepository(maxRepositories: 100) {
+          repository {
+            isPrivate
+          }
+        }
+        pullRequestContributionsByRepository(maxRepositories: 100) {
+          repository {
+            isPrivate
+          }
+        }
+        pullRequestReviewContributionsByRepository(maxRepositories: 100) {
+          repository {
+            isPrivate
+          }
+        }
+        repositoryContributions(first: 100) {
+          nodes {
+            repository {
+              isPrivate
+            }
           }
         }
       }
@@ -168,8 +191,13 @@ async function fetchEvents(client: GitHubClient, login: string, maxPages: number
   return events;
 }
 
-async function fetchMergedPullRequests(client: GitHubClient, login: string, year: number): Promise<number | null> {
-  const query = `author:${login} type:pr is:merged merged:${year}-01-01..${year}-12-31`;
+async function fetchMergedPullRequests(
+  client: GitHubClient,
+  login: string,
+  year: number,
+  scope: string,
+): Promise<number | null> {
+  const query = `author:${login} type:pr is:merged merged:${year}-01-01..${year}-12-31${scope}`;
   try {
     const { data } = await client.rest(
       `/search/issues?q=${encodeURIComponent(query)}&per_page=1`,
@@ -187,8 +215,13 @@ async function fetchMergedPullRequests(client: GitHubClient, login: string, year
   }
 }
 
-async function fetchClosedIssues(client: GitHubClient, login: string, year: number): Promise<number | null> {
-  const query = `author:${login} type:issue is:closed closed:${year}-01-01..${year}-12-31`;
+async function fetchClosedIssues(
+  client: GitHubClient,
+  login: string,
+  year: number,
+  scope: string,
+): Promise<number | null> {
+  const query = `author:${login} type:issue is:closed closed:${year}-01-01..${year}-12-31${scope}`;
   try {
     const { data } = await client.rest(
       `/search/issues?q=${encodeURIComponent(query)}&per_page=1`,
@@ -206,6 +239,7 @@ async function fetchClosedIssues(client: GitHubClient, login: string, year: numb
   }
 }
 
+/** Null when GitHub has no calendar to show; organizations, for example, have none. Throws when it can't be read. */
 async function loadPublicCalendar(
   client: GitHubClient,
   login: string,
@@ -222,18 +256,28 @@ async function loadPublicCalendar(
     if (!parsed) return null;
     return { days: parsed.days, source: "public-calendar" };
   } catch (error) {
-    if (error instanceof UserNotFoundError) throw error;
+    if (error instanceof UserNotFoundError) return null;
     log("warn", "github.public_calendar_failed", {
       login,
       year,
       reason: error instanceof Error ? error.message : "unknown",
     });
-    return null;
+    throw error;
   }
 }
 
-async function loadWrappedData(login: string, year: number, options: FetchWrappedOptions): Promise<WrappedData> {
-  const token = options.token || process.env.GITHUB_TOKEN?.trim() || undefined;
+/** `degraded` marks a report that is missing something GitHub would normally provide. */
+interface Report {
+  data: WrappedData;
+  degraded: boolean;
+}
+
+async function loadWrappedData(
+  login: string,
+  year: number,
+  { token, includePrivate }: FetchWrappedOptions,
+): Promise<Report> {
+  let degraded = false;
   const client = new GitHubClient({ token });
 
   let profile: GithubUser;
@@ -262,97 +306,161 @@ async function loadWrappedData(login: string, year: number, options: FetchWrappe
       "GitHub REST API rate limit reached — loaded available public profile, repository, and contribution calendar data directly from github.com.",
     );
   }
-  let contributions: { days: ContributionDay[]; source: "graphql" | "public-calendar" } | null = null;
-  let breakdown: {
-    commits: number;
-    pullRequests: number;
-    issues: number;
-    reviews: number;
-    privateContributions: number;
-  } | null = null;
-  let commitCounts: Map<string, number> | null = null;
-  let externalRepos: number | null = null;
+  const isCurrentYear = year === new Date().getUTCFullYear();
 
-  if (token) {
-    const { from, to } = rangeFor(year);
+  const publicCalendar = async () => {
     try {
-      const response = await client.graphql(CONTRIBUTIONS_QUERY, { login, from, to }, graphqlContributionsSchema);
-      const gqlErrors = [...(response.errors ?? []), ...(response.data?.errors ?? [])];
-      if (gqlErrors.length > 0) {
-        const notFound = gqlErrors.some((entry) => /could not resolve to a user/i.test(entry.message));
-        if (notFound) throw new UserNotFoundError(login);
-        throw new GitHubUnavailableError(gqlErrors[0]?.message ?? "Contribution query failed.");
+      return await loadPublicCalendar(client, login, year);
+    } catch {
+      degraded = true;
+      return null;
+    }
+  };
+
+  type ContributionsOutcome = {
+    contributions: { days: ContributionDay[]; source: "graphql" | "public-calendar" } | null;
+    breakdown: {
+      commits: number;
+      pullRequests: number;
+      issues: number;
+      reviews: number;
+      privateContributions: number;
+    } | null;
+    commitCounts: Map<string, number> | null;
+    externalRepos: number | null;
+    warnings: string[];
+  };
+
+  const loadContributionsTask = async (): Promise<ContributionsOutcome> => {
+    const taskWarnings: string[] = [];
+    let contributions: ContributionsOutcome["contributions"] = null;
+    let breakdown: ContributionsOutcome["breakdown"] = null;
+    let commitCounts: Map<string, number> | null = null;
+    let externalRepos: number | null = null;
+
+    if (token && !usedHtmlFallback) {
+      const { from, to } = rangeFor(year);
+      try {
+        const response = await client.graphql(CONTRIBUTIONS_QUERY, { login, from, to }, graphqlContributionsSchema);
+        const gqlErrors = [...(response.errors ?? []), ...(response.data?.errors ?? [])];
+        if (gqlErrors.length > 0) {
+          const notFound = gqlErrors.some((entry) => /could not resolve to a user/i.test(entry.message));
+          // The profile was found a moment ago, so this is an organization rather than a missing account.
+          if (notFound) throw new UserNotFoundError(login);
+          throw new GitHubUnavailableError(gqlErrors[0]?.message ?? "Contribution query failed.");
+        }
+
+        const user = response.data?.user;
+        if (!user) throw new UserNotFoundError(login);
+
+        const activity = user.contributionsCollection;
+        const restricted = activity.restrictedContributionsCount;
+        // Never leak private activity to non-owner views. `restricted` only counts what the token can NOT
+        // see; when the token does have access, private work is mixed into every total without a trace.
+        const seesPrivateWork = [
+          ...activity.commitContributionsByRepository,
+          ...activity.issueContributionsByRepository,
+          ...activity.pullRequestContributionsByRepository,
+          ...activity.pullRequestReviewContributionsByRepository,
+          ...(activity.repositoryContributions.nodes ?? []),
+        ].some((entry) => entry?.repository.isPrivate);
+        if (!includePrivate && (restricted > 0 || seesPrivateWork)) {
+          const publicCal = await publicCalendar();
+          if (!publicCal) {
+            taskWarnings.push(
+              "GitHub did not expose a public contribution calendar for this year; private activity was withheld.",
+            );
+          }
+          return { contributions: publicCal, breakdown: null, commitCounts: null, externalRepos: null, warnings: taskWarnings };
+        }
+
+        const days: ContributionDay[] = user.contributionsCollection.contributionCalendar.weeks
+          .flatMap((week) => week.contributionDays)
+          .filter((day) => day.date.startsWith(`${year}-`))
+          .map((day) => ({ date: day.date, count: day.contributionCount, level: levelForCount(day.contributionCount) }));
+
+        contributions = { days, source: "graphql" };
+        breakdown = {
+          commits: user.contributionsCollection.totalCommitContributions,
+          pullRequests: user.contributionsCollection.totalPullRequestContributions,
+          issues: user.contributionsCollection.totalIssueContributions,
+          reviews: user.contributionsCollection.totalPullRequestReviewContributions,
+          privateContributions: includePrivate ? restricted : 0,
+        };
+
+        commitCounts = new Map(
+          user.contributionsCollection.commitContributionsByRepository.map((entry) => [
+            entry.repository.nameWithOwner.toLowerCase(),
+            entry.contributions.totalCount,
+          ]),
+        );
+        externalRepos = user.contributionsCollection.commitContributionsByRepository.filter(
+          (entry) => entry.repository.nameWithOwner.split("/")[0]?.toLowerCase() !== login.toLowerCase(),
+        ).length;
+      } catch (error) {
+        if (!(error instanceof UserNotFoundError)) degraded = true;
+        log("warn", "github.graphql_contributions_failed", {
+          login,
+          year,
+          reason: error instanceof Error ? error.message : "unknown",
+        });
+        taskWarnings.push(
+          "GitHub's GraphQL contribution data wasn't available, so public contribution data was used instead.",
+        );
       }
-
-      const user = response.data?.user;
-      if (!user) throw new UserNotFoundError(login);
-
-      const days: ContributionDay[] = user.contributionsCollection.contributionCalendar.weeks
-        .flatMap((week) => week.contributionDays)
-        .filter((day) => day.date.startsWith(`${year}-`))
-        .map((day) => ({ date: day.date, count: day.contributionCount, level: levelForCount(day.contributionCount) }));
-
-      contributions = { days, source: "graphql" };
-      breakdown = {
-        commits: user.contributionsCollection.totalCommitContributions,
-        pullRequests: user.contributionsCollection.totalPullRequestContributions,
-        issues: user.contributionsCollection.totalIssueContributions,
-        reviews: user.contributionsCollection.totalPullRequestReviewContributions,
-        privateContributions: user.contributionsCollection.restrictedContributionsCount,
-      };
-
-      commitCounts = new Map(
-        user.contributionsCollection.commitContributionsByRepository.map((entry) => [
-          entry.repository.nameWithOwner.toLowerCase(),
-          entry.contributions.totalCount,
-        ]),
-      );
-      externalRepos = user.contributionsCollection.commitContributionsByRepository.filter(
-        (entry) => entry.repository.nameWithOwner.split("/")[0]?.toLowerCase() !== login.toLowerCase(),
-      ).length;
-    } catch (error) {
-      if (error instanceof UserNotFoundError) throw error;
-      log("warn", "github.graphql_contributions_failed", {
-        login,
-        year,
-        reason: error instanceof Error ? error.message : "unknown",
-      });
-      warnings.push(
-        "GitHub's GraphQL contribution data wasn't available, so public contribution data was used instead.",
-      );
     }
-  }
 
-  if (!contributions) {
-    contributions = await loadPublicCalendar(client, login, year);
     if (!contributions) {
-      warnings.push(
-        "GitHub did not expose a public contribution calendar for this year. Chapters that depend on daily contributions are omitted.",
-      );
+      contributions = await publicCalendar();
+      if (!contributions) {
+        taskWarnings.push(
+          "GitHub did not expose a public contribution calendar for this year. Chapters that depend on daily contributions are omitted.",
+        );
+      }
     }
-  }
 
-  let repoResult: { repos: GithubRepo[]; truncated: boolean };
-  if (usedHtmlFallback) {
-    try {
-      const htmlRepos = await fetchPublicHtmlRepos(profile.login);
-      repoResult = { repos: htmlRepos, truncated: false };
-    } catch (error) {
-      log("warn", "github.html_repos_failed", {
-        login,
-        reason: error instanceof Error ? error.message : "unknown",
-      });
-      repoResult = { repos: [], truncated: false };
+    return { contributions, breakdown, commitCounts, externalRepos, warnings: taskWarnings };
+  };
+
+  const loadReposAndLanguagesTask = async (): Promise<{
+    repoResult: { repos: GithubRepo[]; truncated: boolean };
+    languageBytes: Record<string, Record<string, number>>;
+    fromPublicPage: boolean;
+    warnings: string[];
+  }> => {
+    const taskWarnings: string[] = [];
+    if (usedHtmlFallback) {
+      try {
+        return {
+          repoResult: { repos: await fetchPublicHtmlRepos(profile.login), truncated: false },
+          languageBytes: {},
+          fromPublicPage: true,
+          warnings: taskWarnings,
+        };
+      } catch (error) {
+        log("warn", "github.html_repos_failed", {
+          login,
+          reason: error instanceof Error ? error.message : "unknown",
+        });
+        return {
+          repoResult: { repos: [], truncated: false },
+          languageBytes: {},
+          fromPublicPage: true,
+          warnings: taskWarnings,
+        };
+      }
     }
-  } else {
+
+    let repoResult: { repos: GithubRepo[]; truncated: boolean };
+    let reposFallback = false;
     try {
       // Cap unauthenticated repo fetch to 1 page (100 repos) with early exit to conserve the 60 req/hr quota.
       repoResult = await fetchRepos(client, login, token ? MAX_REPO_PAGES : 1);
     } catch (error) {
       if (error instanceof RateLimitError && !token) {
         log("warn", "github.repos_rate_limit_html_fallback", { login });
-        usedHtmlFallback = true;
-        warnings.push(
+        reposFallback = true;
+        taskWarnings.push(
           "GitHub REST API rate limit reached — repository list loaded from public github.com page.",
         );
         try {
@@ -366,51 +474,67 @@ async function loadWrappedData(login: string, year: number, options: FetchWrappe
         throw new GitHubUnavailableError("Your repositories couldn't be loaded.", error);
       }
     }
-  }
 
-  let languageBytes: Record<string, Record<string, number>> = {};
-  // Per-repo /languages costs up to 12 API calls; skip when unauthenticated and rely on primary repo language.
-  if (token && !usedHtmlFallback) {
-    try {
-      languageBytes = await fetchLanguageBytes(client, repoResult.repos);
-    } catch (error) {
-      if (error instanceof RateLimitError) {
-        log("warn", "github.languages_rate_limited", { login });
-      } else {
-        logError("github.languages_failed", error, { login });
+    let languageBytes: Record<string, Record<string, number>> = {};
+    // Per-repo /languages costs up to 12 API calls; skip when unauthenticated and rely on primary repo language.
+    if (token && !reposFallback) {
+      try {
+        languageBytes = await fetchLanguageBytes(client, repoResult.repos);
+      } catch (error) {
+        if (error instanceof RateLimitError) {
+          log("warn", "github.languages_rate_limited", { login });
+        } else {
+          logError("github.languages_failed", error, { login });
+        }
       }
     }
-  }
 
-  const isCurrentYear = year === new Date().getFullYear();
-  let events: GithubEvent[] | null = null;
-  if (isCurrentYear && !usedHtmlFallback) {
+    return { repoResult, languageBytes, fromPublicPage: reposFallback, warnings: taskWarnings };
+  };
+
+  const loadEventsTask = async (): Promise<GithubEvent[] | null> => {
+    if (!isCurrentYear || usedHtmlFallback) return null;
     try {
-      events = await fetchEvents(client, login, token ? MAX_EVENT_PAGES : 1);
+      return await fetchEvents(client, login, token ? MAX_EVENT_PAGES : 1);
     } catch (error) {
       log("warn", "github.events_unavailable", {
         login,
         reason: error instanceof Error ? error.message : "unknown",
       });
+      return null;
     }
-  }
+  };
 
-  // Search API has strict per-minute limits unauthenticated; only query when a token is configured.
-  const [mergedPullRequests, issuesClosed] = token
-    ? await Promise.all([
-        fetchMergedPullRequests(client, login, year),
-        fetchClosedIssues(client, login, year),
-      ])
-    : [null, null];
+  const loadSearchTask = async (): Promise<[number | null, number | null]> => {
+    // Search API has strict per-minute limits unauthenticated; only query when a token is configured.
+    if (!token || usedHtmlFallback) return [null, null];
+    const scope = includePrivate ? "" : " is:public";
+    return Promise.all([
+      fetchMergedPullRequests(client, login, year, scope),
+      fetchClosedIssues(client, login, year, scope),
+    ]);
+  };
+
+  const [contributionsOutcome, reposOutcome, events, [mergedPullRequests, issuesClosed]] = await Promise.all([
+    loadContributionsTask(),
+    loadReposAndLanguagesTask(),
+    loadEventsTask(),
+    loadSearchTask(),
+  ]);
+
+  warnings.push(...contributionsOutcome.warnings, ...reposOutcome.warnings);
+  const { contributions, breakdown, commitCounts, externalRepos } = contributionsOutcome;
+  const { repoResult, languageBytes } = reposOutcome;
 
   const privateIncluded = Boolean(
-    options.includePrivate && breakdown && breakdown.privateContributions > 0,
+    includePrivate && breakdown && breakdown.privateContributions > 0,
   );
 
-  return assembleWrappedData({
+  const data = assembleWrappedData({
     profile,
     year,
     repos: repoResult.repos,
+    reposSource: reposOutcome.fromPublicPage ? "public-page" : "api",
     reposTruncated: repoResult.truncated,
     contributions,
     breakdown,
@@ -424,7 +548,11 @@ async function loadWrappedData(login: string, year: number, options: FetchWrappe
     privateIncluded,
     warnings,
   });
+  return { data, degraded: degraded || reposOutcome.fromPublicPage };
 }
+
+/** How long a report that is missing data is kept before GitHub is asked again. */
+const DEGRADED_TTL_MS = 2 * 60_000;
 
 const DISK_CACHE_DIR = path.join(process.cwd(), ".next", "cache", "wrapped-public");
 
@@ -472,23 +600,40 @@ export async function getWrappedData(
 
   const login = loginParsed.data;
   const year = yearParsed.data;
-  const token = options.token || process.env.GITHUB_TOKEN?.trim() || undefined;
+  const serverToken = process.env.GITHUB_TOKEN?.trim() || undefined;
+
+  // An expired sign-in or a revoked server token must not take public reports down with it.
+  const attempts: FetchWrappedOptions[] = [
+    ...(options.token ? [options] : []),
+    ...(serverToken ? [{ token: serverToken }] : []),
+    {},
+  ];
+  for (const attempt of attempts) {
+    try {
+      return (await cachedReport(login, year, attempt)).data;
+    } catch (error) {
+      if (!attempt.token || !isAppError(error) || error.code !== "unauthorized") throw error;
+      log("warn", "github.token_rejected", { login, year, source: attempt === options ? "session" : "server" });
+    }
+  }
+  throw new AppError("internal", "No report could be loaded.");
+}
+
+function cachedReport(login: string, year: number, { token, includePrivate }: FetchWrappedOptions): Promise<Report> {
   const scope = token
-    ? `auth-${crypto.createHash("sha256").update(token).digest("hex").slice(0, 12)}`
+    ? `auth-${crypto.createHash("sha256").update(token).digest("hex").slice(0, 12)}-${includePrivate ? "priv" : "pub"}`
     : "public";
+  const key = cacheKey("report", login.toLowerCase(), year, scope);
+  const ttl = year === new Date().getUTCFullYear() ? 20 * 60_000 : 60 * 60_000;
 
-  const key = cacheKey("wrapped", login.toLowerCase(), year, scope);
-  const ttl = year === new Date().getFullYear() ? 20 * 60_000 : 60 * 60_000;
-
-  return dataCache().wrap(key, ttl, async () => {
+  return dataCache().wrap(key, (fresh) => (fresh.degraded ? DEGRADED_TTL_MS : ttl), async (): Promise<Report> => {
     if (scope === "public") {
       const cached = await readPublicDiskCache(key);
-      if (cached) return cached;
+      if (cached) return { data: cached, degraded: false };
     }
-    const fresh = await loadWrappedData(login, year, options);
-    const isFallback = fresh.warnings.some((warning) => /rate limit/i.test(warning));
-    if (scope === "public" && !isFallback) {
-      void writePublicDiskCache(key, fresh, ttl);
+    const fresh = await loadWrappedData(login, year, { token, includePrivate });
+    if (scope === "public" && !fresh.degraded) {
+      void writePublicDiskCache(key, fresh.data, ttl);
     }
     return fresh;
   });

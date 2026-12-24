@@ -29,6 +29,7 @@ export const githubRepoSchema = z
     html_url: z.string().url(),
     description: z.string().nullable().optional(),
     fork: z.boolean(),
+    private: z.boolean().optional(),
     created_at: z.string(),
     pushed_at: z.string().nullable().optional(),
     updated_at: z.string().nullable().optional(),
@@ -73,6 +74,8 @@ export type GithubEvent = z.infer<typeof githubEventsSchema>[number];
 export const languageBytesSchema = z.record(z.string(), z.number());
 export const searchCountSchema = z.object({ total_count: z.number(), incomplete_results: z.boolean().optional() }).loose();
 
+const repositoryVisibilitySchema = z.object({ repository: z.object({ isPrivate: z.boolean() }) });
+
 const graphqlRepositorySchema = z.object({
   name: z.string(),
   nameWithOwner: z.string(),
@@ -81,6 +84,7 @@ const graphqlRepositorySchema = z.object({
   forkCount: z.number(),
   description: z.string().nullable().optional(),
   isFork: z.boolean().optional().default(false),
+  isPrivate: z.boolean(),
   createdAt: z.string(),
   pushedAt: z.string().nullable().optional(),
   primaryLanguage: z.object({ name: z.string(), color: z.string().nullable() }).nullable().optional(),
@@ -128,6 +132,10 @@ export const graphqlContributionsSchema = z.object({
                 contributions: z.object({ totalCount: z.number() }),
               }),
             ),
+            issueContributionsByRepository: z.array(repositoryVisibilitySchema),
+            pullRequestContributionsByRepository: z.array(repositoryVisibilitySchema),
+            pullRequestReviewContributionsByRepository: z.array(repositoryVisibilitySchema),
+            repositoryContributions: z.object({ nodes: z.array(repositoryVisibilitySchema.nullable()).nullable() }),
           }),
         })
         .nullable(),

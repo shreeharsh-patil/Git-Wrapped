@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, Download, FolderDown, Link2, Share2, Volume2, VolumeX, X } from "lucide-react";
 import type { WrappedData } from "@/lib/types";
@@ -19,26 +19,46 @@ export function ShareModal({
   data: WrappedData;
 }) {
   const { enabled: soundEnabled, toggle: toggleSound } = useSound();
-  const [copied, setCopied] = useState(false);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const copyTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!open) return;
+    const prev = document.activeElement as HTMLElement | null;
+    const raf = requestAnimationFrame(() => closeRef.current?.focus());
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("keydown", onKey);
+      prev?.focus?.();
+    };
   }, [open, onClose]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const shareUrl = () => `${window.location.origin}${wrappedPath(data.username, data.year)}`;
 
   const copyLink = async () => {
+    let result: "copied" | "failed" = "copied";
     try {
       await navigator.clipboard.writeText(shareUrl());
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2200);
-    } catch {}
+    } catch {
+      // Blocked by the browser, or not available at all without HTTPS.
+      result = "failed";
+    }
+    setCopyState(result);
+    if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = window.setTimeout(() => setCopyState("idle"), result === "copied" ? 2200 : 6000);
   };
+  const copied = copyState === "copied";
 
   const shareText = `My ${data.year} GitHub Builder Passport — ${data.personality.title}`;
   const openIntent = (url: string) => window.open(url, "_blank", "noopener,noreferrer");
@@ -84,6 +104,7 @@ export function ShareModal({
                 </p>
               </div>
               <button
+                ref={closeRef}
                 type="button"
                 onClick={onClose}
                 aria-label="Close share dialog"
@@ -137,6 +158,11 @@ export function ShareModal({
               {copied ? <Check className="size-4 text-[#2e845a]" aria-hidden="true" /> : <Link2 className="size-4" aria-hidden="true" />}
               {copied ? "Copied link" : "Copy passport link"}
             </button>
+            {copyState === "failed" ? (
+              <p role="alert" className="mt-2 select-text break-all text-[12px] text-[#f4cb46]">
+                Your browser blocked copying. Here is the link: {shareUrl()}
+              </p>
+            ) : null}
 
             <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-3.5 text-[11.5px] text-[#9b9890]">
               <span>Use ← / → to flip &middot; M for contents</span>

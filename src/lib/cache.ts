@@ -1,6 +1,6 @@
 type Entry<T> = { value: T; expiresAt: number };
 
-class TtlCache {
+export class TtlCache {
   private store = new Map<string, Entry<unknown>>();
   private inflight = new Map<string, Promise<unknown>>();
   private readonly maxEntries: number;
@@ -23,14 +23,14 @@ class TtlCache {
   }
 
   set<T>(key: string, value: T, ttlMs: number): void {
-    if (this.store.size >= this.maxEntries) {
+    if (!this.store.has(key) && this.store.size >= this.maxEntries) {
       const oldest = this.store.keys().next();
       if (!oldest.done) this.store.delete(oldest.value);
     }
     this.store.set(key, { value, expiresAt: Date.now() + ttlMs });
   }
 
-  async wrap<T>(key: string, ttlMs: number, loader: () => Promise<T>): Promise<T> {
+  async wrap<T>(key: string, ttlMs: number | ((value: T) => number), loader: () => Promise<T>): Promise<T> {
     const hit = this.get<T>(key);
     if (hit !== undefined) return hit;
 
@@ -39,7 +39,7 @@ class TtlCache {
 
     const promise = loader()
       .then((value) => {
-        this.set(key, value, ttlMs);
+        this.set(key, value, typeof ttlMs === "function" ? ttlMs(value) : ttlMs);
         return value;
       })
       .finally(() => {

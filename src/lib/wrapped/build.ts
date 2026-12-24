@@ -27,6 +27,7 @@ export interface AssembleInput {
   commitCounts: Map<string, number> | null;
   languageBytes: Record<string, Record<string, number>>;
   events: GithubEvent[] | null;
+  reposSource: WrappedData["sources"]["repositories"];
   mergedPullRequests: number | null;
   issuesClosed: number | null;
   externalRepos: number | null;
@@ -56,7 +57,7 @@ export function assembleWrappedData(input: AssembleInput): WrappedData {
   const { profile, year } = input;
   const warnings = [...input.warnings];
 
-  const publicRepos = input.repos.filter((repo) => !repo.disabled);
+  const publicRepos = input.repos.filter((repo) => !repo.disabled && !repo.private);
   const ownedRepos = publicRepos.filter((repo) => !repo.fork).map(toRepoSummary);
 
   const createdAll = ownedRepos.filter((repo) => repo.createdAt.startsWith(`${year}-`));
@@ -87,10 +88,10 @@ export function assembleWrappedData(input: AssembleInput): WrappedData {
   const totalForks = sumForks(ownedRepos);
 
   const contributions = input.contributions ? buildContributionStats(input.contributions.days, year) : null;
-  const isCurrentYear = year === new Date().getFullYear();
+  const isCurrentYear = year === new Date().getUTCFullYear();
 
   const events = input.events?.map((event) => ({ createdAt: event.created_at })) ?? null;
-  const habits = buildHabitStats(contributions, events, isCurrentYear);
+  const habits = buildHabitStats(contributions, events, year);
 
   const languagePool = ownedRepos.filter((repo) => repo.language || input.languageBytes[repo.fullName]);
   const languages = aggregateLanguages(languagePool, input.languageBytes);
@@ -98,16 +99,15 @@ export function assembleWrappedData(input: AssembleInput): WrappedData {
   const top = rankRepos(ownedRepos, year, { limit: 6, commitCounts: input.commitCounts ?? undefined });
   const universe = [...ownedRepos]
     .filter((repo) => !repo.archived)
-    .sort(
-      (a, b) =>
-        Math.log10(b.stars + 1) * 90 +
-        (b.pushedAt ?? "").localeCompare(a.pushedAt ?? "") -
-        (Math.log10(a.stars + 1) * 90 + (a.pushedAt ?? "").localeCompare(b.pushedAt ?? "")),
-    )
+    .sort((a, b) => {
+      const starDiff = Math.log10(b.stars + 1) * 90 - Math.log10(a.stars + 1) * 90;
+      if (starDiff !== 0) return starDiff;
+      return (b.pushedAt ?? "").localeCompare(a.pushedAt ?? "");
+    })
     .slice(0, 24);
 
   const touchedInYear = new Map<string, RepoSummary>();
-  for (const repo of [...createdInYear, ...activeInYear]) touchedInYear.set(repo.fullName, repo);
+  for (const repo of [...createdAll, ...activeAll]) touchedInYear.set(repo.fullName, repo);
   const yearRepos = [...touchedInYear.values()];
 
   const nightShare =
@@ -173,6 +173,7 @@ export function assembleWrappedData(input: AssembleInput): WrappedData {
   const sources: WrappedData["sources"] = {
     contributions: input.contributions?.source ?? "unavailable",
     languages: languages.method,
+    repositories: input.reposSource,
     events: !isCurrentYear ? "not-applicable" : input.events && input.events.length > 0 ? "public-events" : "unavailable",
     mergedPullRequests: input.mergedPullRequests === null ? "unavailable" : "search",
     authenticated: input.authenticated,
@@ -232,10 +233,10 @@ export function assembleWrappedData(input: AssembleInput): WrappedData {
       issues: input.breakdown?.issues ?? null,
       issuesClosed: input.issuesClosed,
       reviews: input.breakdown?.reviews ?? null,
-      privateContributions: input.breakdown?.privateContributions ?? null,
+      privateContributions: input.privateIncluded ? (input.breakdown?.privateContributions ?? null) : null,
       starsOnYearRepos: stars,
       forksOnYearRepos: sumForks(yearRepos),
-      activeRepos: activeInYear.length,
+      activeRepos: activeAll.length,
       externalRepos: input.externalRepos,
     },
     habits,

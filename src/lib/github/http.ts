@@ -64,6 +64,20 @@ function messageFromBody(body: string): string | null {
   return null;
 }
 
+function extractLoginFromUrl(url: string): string {
+  const raw = url.split("/users/")[1]?.split(/[/?]/)[0];
+  if (!raw) return "that account";
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
+function isTimeoutError(error: unknown): boolean {
+  return error instanceof DOMException && (error.name === "TimeoutError" || error.name === "AbortError");
+}
+
 async function request(
   url: string,
   init: RequestInit & { token?: string },
@@ -86,7 +100,7 @@ async function request(
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
   } catch (error) {
-    if (attempt < RETRY_DELAYS_MS.length) {
+    if (!isTimeoutError(error) && attempt < RETRY_DELAYS_MS.length) {
       await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS_MS[attempt]));
       return request(url, init, schema, attempt + 1);
     }
@@ -96,8 +110,7 @@ async function request(
   const rate = readRate(response.headers);
 
   if (response.status === 404) {
-    const login = url.split("/users/")[1]?.split(/[/?]/)[0];
-    throw new UserNotFoundError(login ? decodeURIComponent(login) : "that account");
+    throw new UserNotFoundError(extractLoginFromUrl(url));
   }
 
   if (response.status === 401) {
@@ -212,7 +225,7 @@ export class GitHubClient {
       throw new GitHubUnavailableError("GitHub's contribution calendar couldn't be reached.", error);
     }
     if (response.status === 404) {
-      throw new UserNotFoundError(url.split("/users/")[1]?.split("/")[0] ?? "that account");
+      throw new UserNotFoundError(extractLoginFromUrl(url));
     }
     if (response.status === 429) {
       throw new RateLimitError(60);

@@ -35,7 +35,10 @@ export function loadCardFonts(): Promise<CardFont[]> {
       const data = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength) as ArrayBuffer;
       return { name: entry.name, data, weight: entry.weight, style: entry.style };
     });
-  })();
+  })().catch((error) => {
+    fontsPromise = null;
+    throw error;
+  });
   return fontsPromise;
 }
 
@@ -50,19 +53,22 @@ function rgba(hex: string, alpha: number): string {
 
 async function avatarDataUri(url: string): Promise<string | null> {
   if (!url) return null;
-  return dataCache().wrap(`avatar:${url}`, 60 * 60_000, async () => {
-    try {
-      const response = await fetch(url, { signal: AbortSignal.timeout(3500) });
-      if (!response.ok) return null;
-      const contentType = response.headers.get("content-type") ?? "image/png";
-      if (!contentType.startsWith("image/")) return null;
-      const buffer = Buffer.from(await response.arrayBuffer());
-      if (buffer.byteLength > 2_000_000) return null;
-      return `data:${contentType.split(";")[0]};base64,${buffer.toString("base64")}`;
-    } catch {
-      return null;
-    }
-  });
+  const key = `avatar:${url}`;
+  const cached = dataCache().get<string>(key);
+  if (cached) return cached;
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(3500) });
+    if (!response.ok) return null;
+    const contentType = response.headers.get("content-type") ?? "image/png";
+    if (!contentType.startsWith("image/")) return null;
+    const buffer = Buffer.from(await response.arrayBuffer());
+    if (buffer.byteLength > 2_000_000) return null;
+    const uri = `data:${contentType.split(";")[0]};base64,${buffer.toString("base64")}`;
+    dataCache().set(key, uri, 60 * 60_000);
+    return uri;
+  } catch {
+    return null;
+  }
 }
 
 interface PosterSize {
@@ -93,7 +99,7 @@ export async function renderWrappedCard({
   const name = data.profile.name ?? data.profile.login;
   const wanted = computeWantedLevel(data);
   const topLanguage = data.languages.slices[0]?.name ?? "—";
-  const displayFont = "Anton, Impact, sans-serif";
+  const displayFont = "Anton";
 
   const titleColor =
     palette.mode === "wanted" || palette.mode === "character" || palette.mode === "mission"
@@ -142,15 +148,22 @@ export async function renderWrappedCard({
         gap: Math.round(W * 0.026),
       };
 
+  // The image renderer gives a fragment a box of its own with no size, and everything placed from the
+  // right or bottom would collapse into the corner. Each group of artwork gets a full-size layer instead.
+  const layer = { display: "flex", position: "absolute", top: 0, left: 0, width: W, height: H, overflow: "hidden" } as const;
+
   const decor = (
-    <div style={{ display: "flex", position: "absolute", top: 0, left: 0, right: 0, bottom: 0, overflow: "hidden" }}>
+    <div style={layer}>
       {palette.mode === "passport" ? (
-        <>
+        <div style={layer}>
           <div
             style={{
               display: "flex",
               position: "absolute",
-              inset: Math.round(W * 0.024),
+              top: Math.round(W * 0.024),
+              left: Math.round(W * 0.024),
+              right: Math.round(W * 0.024),
+              bottom: Math.round(W * 0.024),
               border: "2px solid rgba(255,255,255,0.28)",
             }}
           />
@@ -180,11 +193,11 @@ export async function renderWrappedCard({
               border: `${Math.max(4, Math.round(W * 0.005))}px solid rgba(246,204,68,0.42)`,
             }}
           />
-        </>
+        </div>
       ) : null}
 
       {palette.mode === "sunset" ? (
-        <>
+        <div style={layer}>
           <div
             style={{
               display: "flex",
@@ -223,11 +236,11 @@ export async function renderWrappedCard({
               backgroundImage: "linear-gradient(180deg, rgba(255,152,102,0.34), rgba(255,88,148,0.1))",
             }}
           />
-        </>
+        </div>
       ) : null}
 
       {palette.mode === "midnight" ? (
-        <>
+        <div style={layer}>
           <div
             style={{
               display: "flex",
@@ -252,11 +265,11 @@ export async function renderWrappedCard({
               backgroundImage: "linear-gradient(90deg, transparent, #49c6e5, transparent)",
             }}
           />
-        </>
+        </div>
       ) : null}
 
       {palette.mode === "mission" ? (
-        <>
+        <div style={layer}>
           <div
             style={{
               display: "flex",
@@ -289,11 +302,11 @@ export async function renderWrappedCard({
               PASSED
             </div>
           </div>
-        </>
+        </div>
       ) : null}
 
       {palette.mode === "wanted" ? (
-        <>
+        <div style={layer}>
           <div
             style={{
               display: "flex",
@@ -309,7 +322,10 @@ export async function renderWrappedCard({
             style={{
               display: "flex",
               position: "absolute",
-              inset: Math.round(W * 0.031),
+              top: Math.round(W * 0.031),
+              left: Math.round(W * 0.031),
+              right: Math.round(W * 0.031),
+              bottom: Math.round(W * 0.031),
               border: "1px solid rgba(36,23,17,0.4)",
             }}
           />
@@ -326,11 +342,11 @@ export async function renderWrappedCard({
               opacity: 0.1,
             }}
           />
-        </>
+        </div>
       ) : null}
 
       {palette.mode === "character" ? (
-        <>
+        <div style={layer}>
           <div
             style={{
               display: "flex",
@@ -371,7 +387,7 @@ export async function renderWrappedCard({
           >
             W
           </div>
-        </>
+        </div>
       ) : null}
     </div>
   );
@@ -389,7 +405,7 @@ export async function renderWrappedCard({
       <div style={{ display: "flex", fontFamily: "Space Grotesk", fontSize: sizes.small, letterSpacing: "0.24em", textTransform: "uppercase", color: palette.foreground }}>
         GitHub Wrapped / {data.year}
       </div>
-      <div style={{ display: "flex", fontFamily: "Space Grotesk", fontSize: sizes.small, letterSpacing: "0.2em", textTransform: "uppercase", color: palette.accent }}>
+      <div style={{ display: "flex", fontFamily: "Space Grotesk", fontSize: sizes.small, letterSpacing: "0.2em", textTransform: "uppercase", color: palette.mode === "sunset" ? "#5a1a63" : palette.accent }}>
         {palette.label}
       </div>
     </div>
@@ -475,7 +491,7 @@ export async function renderWrappedCard({
   const statGrid = (
     <div style={{ display: "flex", flexWrap: "wrap", rowGap: sizes.gap * 0.55 }}>
       {stats.map((stat) => (
-        <div key={stat.label} style={{ display: "flex", flexDirection: "column", width: landscape ? "50%" : "50%", paddingRight: sizes.gap * 0.5, marginBottom: sizes.gap * (landscape ? 0.25 : 0.45) }}>
+        <div key={stat.label} style={{ display: "flex", flexDirection: "column", width: "50%", paddingRight: sizes.gap * 0.5, marginBottom: sizes.gap * (landscape ? 0.25 : 0.45) }}>
           <div
             style={{
               display: "flex",

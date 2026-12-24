@@ -19,8 +19,8 @@ export function Avatar({
   preload?: boolean;
   style?: CSSProperties;
 }) {
-  const [failed, setFailed] = useState(false);
-  const showImage = Boolean(src) && !failed;
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const showImage = Boolean(src) && failedSrc !== src;
 
   return (
     <span
@@ -37,9 +37,9 @@ export function Avatar({
           fill
           sizes={sizes}
           preload={preload}
-          loading={preload ? "eager" : "lazy"}
+          loading={preload ? undefined : "lazy"}
           className="object-cover"
-          onError={() => setFailed(true)}
+          onError={() => setFailedSrc(src ?? null)}
         />
       ) : (
         <span aria-hidden="true">{initials(name ?? "GitHub developer")}</span>

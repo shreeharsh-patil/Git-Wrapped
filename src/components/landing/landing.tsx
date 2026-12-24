@@ -24,15 +24,23 @@ const DATA_ROWS: { label: string; source: string; status: string }[] = [
   { label: "Private activity", source: "Encrypted owner session only", status: "Never shared" },
 ];
 
-export function Landing({ authEnabled }: { authEnabled: boolean }) {
+export function Landing({
+  authEnabled,
+  authNotice,
+  initialYear,
+}: {
+  authEnabled: boolean;
+  authNotice?: string;
+  initialYear: number;
+}) {
   const router = useRouter();
   const wipeTimer = useRef<number | null>(null);
   const loadingTimer = useRef<number | null>(null);
   const [phase, setPhase] = useState<"idle" | "wipe" | "loading">("idle");
   const [previewName, setPreviewName] = useState("YOUR NAME");
-  const [previewYear, setPreviewYear] = useState<number>(() => new Date().getFullYear());
+  const [previewYear, setPreviewYear] = useState<number>(initialYear);
 
-  const currentYear = new Date().getFullYear();
+  const currentYear = initialYear;
 
   const begin = useCallback(
     (destination: string, year: number) => {
@@ -46,7 +54,21 @@ export function Landing({ authEnabled }: { authEnabled: boolean }) {
   );
 
   useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      if (wipeTimer.current) {
+        window.clearTimeout(wipeTimer.current);
+        wipeTimer.current = null;
+      }
+      if (loadingTimer.current) {
+        window.clearTimeout(loadingTimer.current);
+        loadingTimer.current = null;
+      }
+      setPhase("idle");
+    };
+    window.addEventListener("pageshow", onPageShow);
     return () => {
+      window.removeEventListener("pageshow", onPageShow);
       if (wipeTimer.current) window.clearTimeout(wipeTimer.current);
       if (loadingTimer.current) window.clearTimeout(loadingTimer.current);
     };
@@ -103,6 +125,7 @@ export function Landing({ authEnabled }: { authEnabled: boolean }) {
                   <div className="mt-6">
                     <WrappedForm
                       authEnabled={authEnabled}
+                      authNotice={authNotice}
                       initialYear={currentYear}
                       onBegin={begin}
                       onUsernameChange={(val) =>

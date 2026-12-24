@@ -57,13 +57,13 @@ export function WrappedFailure({
               </p>
 
               <div className="mt-7 flex flex-wrap items-center gap-3">
-                <Link
+                <a
                   href={`/wrapped/${encodeURIComponent(username)}/${year}`}
                   className="inline-flex h-11 items-center gap-2 rounded-full bg-[#293b88] px-5 text-xs font-semibold uppercase tracking-[0.08em] text-[#f3efe6] hover:bg-[#1e2d6b]"
                 >
                   <RefreshCw className="size-3.5" aria-hidden="true" />
                   Try again
-                </Link>
+                </a>
                 <Link
                   href="/"
                   className="inline-flex h-11 items-center gap-2 rounded-full border border-[#1b1a18]/20 bg-white px-5 text-xs font-semibold uppercase tracking-[0.08em] text-[#1b1a18] hover:bg-[#e8e3d6]"

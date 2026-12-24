@@ -1,17 +1,41 @@
 import "server-only";
 import type { GithubRepo, GithubUser } from "@/lib/github/schemas";
 import { GITHUB_WEB_BASE, USER_AGENT } from "@/lib/github/http";
-import { GitHubUnavailableError, UserNotFoundError } from "@/lib/github/errors";
+import { GitHubUnavailableError, RateLimitError, UserNotFoundError } from "@/lib/github/errors";
+
+const ALLOWED_AVATAR_HOSTS = new Set(["avatars.githubusercontent.com", "github.com"]);
 
 function decodeEntities(raw: string): string {
   return raw
-    .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&#x27;/g, "'")
+    .replace(/&apos;/g, "'")
+    .replace(/&#x([0-9a-fA-F]+);/g, (match, hex: string) => {
+      const cp = Number.parseInt(hex, 16);
+      return cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : match;
+    })
+    .replace(/&#(\d+);/g, (match, dec: string) => {
+      const cp = Number.parseInt(dec, 10);
+      return cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : match;
+    })
+    // Last, so that an escaped entity such as "&amp;lt;" is only decoded once.
+    .replace(/&amp;/g, "&")
     .trim();
+}
+
+function safeAvatarUrl(raw: string | undefined, canonicalLogin: string): string {
+  const fallback = `https://github.com/${encodeURIComponent(canonicalLogin)}.png`;
+  if (!raw) return fallback;
+  try {
+    const decoded = decodeEntities(raw);
+    const parsed = new URL(decoded);
+    if (parsed.protocol !== "https:" || !ALLOWED_AVATAR_HOSTS.has(parsed.hostname)) return fallback;
+    parsed.searchParams.delete("s");
+    return parsed.toString();
+  } catch {
+    return fallback;
+  }
 }
 
 function parseCompactCount(raw: string | undefined): number {
@@ -45,6 +69,9 @@ async function fetchPageHtml(path: string): Promise<string> {
     const login = path.split("?")[0]?.replace(/^\/+/, "") ?? "that account";
     throw new UserNotFoundError(decodeURIComponent(login));
   }
+  if (response.status === 429) {
+    throw new RateLimitError(60);
+  }
   if (!response.ok) {
     throw new GitHubUnavailableError("GitHub public page returned an unexpected status.");
   }
@@ -64,8 +91,8 @@ export async function fetchPublicHtmlProfile(loginInput: string): Promise<Github
     loginInput;
 
   const displayName = html.match(/itemprop="name"[^>]*>([\s\S]*?)<\/span>/)?.[1];
-  const avatarRaw = html.match(/property="og:image" content="([^"]+)"/)?.[1] ?? "";
-  const avatarUrl = avatarRaw.replace(/\?s=\d+$/, "") || `https://github.com/${encodeURIComponent(canonicalLogin)}.png`;
+  const avatarRaw = html.match(/property="og:image" content="([^"]+)"/)?.[1];
+  const avatarUrl = safeAvatarUrl(avatarRaw, decodeEntities(canonicalLogin));
   const bioRaw = html.match(/data-bio-text[^>]*>([\s\S]*?)<\/div>/)?.[1];
   const locationRaw = html.match(/itemprop="homeLocation"[^>]*aria-label="Home location: ([^"]+)"/)?.[1];
 
@@ -110,8 +137,8 @@ export async function fetchPublicHtmlRepos(login: string): Promise<GithubRepo[]>
     const fullName = `${login}/${name}`;
     const descRaw = block.match(/itemprop="description"[^>]*>([\s\S]*?)<\/p>/)?.[1];
     const langRaw = block.match(/itemprop="programmingLanguage"[^>]*>([^<]+)<\/span>/)?.[1];
-    const starsRaw = block.match(/href="\/[^"]+\/stargazers"[\s\S]*?<\/svg>\s*([0-9,.kKmM]+)/)?.[1];
-    const forksRaw = block.match(/href="\/[^"]+\/forks"[\s\S]*?<\/svg>\s*([0-9,.kKmM]+)/)?.[1];
+    const starsRaw = block.match(/href="\/[^"]+\/stargazers"[^>]*>[\s\S]*?<\/svg>\s*([0-9,.kKmM]+)\s*<\/a>/)?.[1];
+    const forksRaw = block.match(/href="\/[^"]+\/forks"[^>]*>[\s\S]*?<\/svg>\s*([0-9,.kKmM]+)\s*<\/a>/)?.[1];
     const updatedAt = block.match(/<relative-time[^>]*datetime="([^"]+)"/)?.[1] ?? null;
     const isFork = /forked from/i.test(block);
     const isArchived = /Public archive/i.test(block);

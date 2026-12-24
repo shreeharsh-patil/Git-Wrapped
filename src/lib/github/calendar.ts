@@ -11,11 +11,11 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 function decodeEntities(input: string): string {
   return input
     .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
     .replace(/&#39;/g, "'")
     .replace(/&quot;/g, '"')
     .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">");
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
 }
 
 /**
@@ -36,15 +36,7 @@ export function parsePublicCalendar(html: string, year?: number): ParsedCalendar
   }
 
   if (idToDate.size === 0) {
-    // Some renders omit ids; fall back to parsing each cell and its nearby tooltip.
-    const loose = html.matchAll(/data-date="(\d{4}-\d{2}-\d{2})"[^>]*data-level="(\d)"/g);
-    const fallback: ContributionDay[] = [];
-    for (const match of loose) {
-      const date = match[1]!;
-      if (year && !date.startsWith(`${year}-`)) continue;
-      fallback.push({ date, count: 0, level: Number(match[2]) as ContributionDay["level"] });
-    }
-    return fallback.length > 0 ? null : null;
+    return null;
   }
 
   const countsById = new Map<string, number>();

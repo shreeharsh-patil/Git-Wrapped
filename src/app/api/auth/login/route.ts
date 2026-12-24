@@ -5,14 +5,20 @@ import { oauthAuthorizationUrl } from "@/lib/auth/oauth";
 
 export const runtime = "nodejs";
 
-function safeNext(value: string | null): string {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/";
-  return value.slice(0, 300);
+function safeNext(value: string | null, origin: string): string {
+  if (!value || !value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) return "/";
+  try {
+    const target = new URL(value, origin);
+    if (target.origin !== origin) return "/";
+    return `${target.pathname}${target.search}${target.hash}`.slice(0, 300);
+  } catch {
+    return "/";
+  }
 }
 
 export async function GET(request: NextRequest) {
   const origin = request.nextUrl.origin;
-  const next = safeNext(request.nextUrl.searchParams.get("next"));
+  const next = safeNext(request.nextUrl.searchParams.get("next"), origin);
 
   if (!authConfigured()) {
     return NextResponse.redirect(new URL("/?auth=unconfigured", origin));

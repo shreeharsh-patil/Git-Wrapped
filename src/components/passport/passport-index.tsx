@@ -5,15 +5,15 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowUpRight, X } from "lucide-react";
 import type { WrappedData } from "@/lib/types";
 import { PASSPORT_PAGES } from "@/lib/chapters";
-import { cn, formatNumber } from "@/lib/utils";
+import { cn, plural } from "@/lib/utils";
 
 function pageStat(index: number, data: WrappedData): string {
   switch (index) {
     case 0: return `${data.year} leather cover`;
-    case 1: return data.contributions ? `${formatNumber(data.contributions.activeDays)} active days` : "12 months stamped";
-    case 2: return `${formatNumber(data.repos.createdCount || data.repos.activeCount)} repos + The Wall`;
-    case 3: return data.contributions ? `${formatNumber(data.contributions.total)} total contribs` : "Marathon bib";
-    case 4: return `${formatNumber(data.languages.reposAnalyzed)} repos · visas`;
+    case 1: return data.contributions ? plural(data.contributions.activeDays, "active day") : "12 months stamped";
+    case 2: return `${plural(data.repos.createdCount || data.repos.activeCount, "repo")} + The Wall`;
+    case 3: return data.contributions ? plural(data.contributions.total, "contribution") : "Marathon bib";
+    case 4: return `${plural(data.languages.reposAnalyzed, "repo")} · visas`;
     case 5: return data.contributions?.longestStreak ? `${data.contributions.longestStreak.length}-day streak` : "Peak clock";
     case 6: return `Exit ${data.year} & gold seal`;
     case 7: return `Next chapter ${data.year + 1}`;

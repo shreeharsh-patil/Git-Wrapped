@@ -1,8 +1,9 @@
 "use client";
 
+import { useId } from "react";
 import { ArrowUpRight, Star } from "lucide-react";
 import type { RepoSummary } from "@/lib/types";
-import { cn, formatCompact, formatNumber, initials, monthName } from "@/lib/utils";
+import { cn, formatCompact, initials, monthName, plural } from "@/lib/utils";
 
 /** Clean numbered passport marker (`Nº 01 YOUR YEAR`). */
 export function PassportBadge({
@@ -134,7 +135,7 @@ export function MonthStamp({
     <button
       type="button"
       onClick={onSelect}
-      aria-label={`${monthName(monthIndex)}: ${formatNumber(count)} contributions across ${activeDays} active days`}
+      aria-label={`${monthName(monthIndex)}: ${plural(count, "contribution")} across ${plural(activeDays, "active day")}`}
       aria-pressed={selected}
       className={cn(
         "group relative flex aspect-square w-full max-w-[60px] flex-col items-center justify-center rounded-full transition-transform duration-200 hover:scale-[1.06] focus-visible:scale-[1.06]",
@@ -396,7 +397,7 @@ export function VisaStampTile({
   detail: string;
   index?: number;
 }) {
-  const uid = `stamp-perf-${index}`;
+  const uid = useId();
   return (
     <div
       title={detail}
