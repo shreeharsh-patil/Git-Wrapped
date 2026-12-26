@@ -257,7 +257,7 @@ export function Page1LeftFace({ data }: { data: WrappedData }) {
         <div className="mt-5 grid grid-cols-[minmax(0,1.05fr)_minmax(0,0.8fr)] items-start gap-4">
           {/* Authentic duotone cobalt Risograph passport portrait */}
           <div className="relative pb-2 pr-2">
-            <div aria-hidden="true" className="absolute bottom-0 left-2.5 right-0 top-2.5 bg-[#ee6a6e]" />
+            <div aria-hidden="true" className="arrive-register absolute bottom-0 left-2.5 right-0 top-2.5 bg-[#ee6a6e]" />
             <div className="relative aspect-[0.82] w-full overflow-hidden border-[3px] border-[#3c4fd6] bg-[#e6eafb]">
               <Avatar
                 src={data.profile.avatarUrl}
@@ -359,15 +359,17 @@ export function Page1RightFace({ data }: { data: WrappedData }) {
 
         <div className="mt-6 grid grid-cols-4 place-items-center gap-x-2 gap-y-4">
           {Array.from({ length: 12 }, (_, idx) => (
-            <MonthStamp
-              key={idx}
-              monthIndex={idx}
-              count={monthStats.totals[idx] ?? 0}
-              activeDays={monthStats.activeByMonth[idx] ?? 0}
-              isPeak={idx === monthStats.peakIndex}
-              selected={idx === selectedMonth}
-              onSelect={() => setSelectedMonth((cur) => (cur === idx ? null : idx))}
-            />
+            <div key={idx} className="stamp-guide w-full max-w-[60px]">
+              <MonthStamp
+                order={monthStats.activeIndices.indexOf(idx)}
+                monthIndex={idx}
+                count={monthStats.totals[idx] ?? 0}
+                activeDays={monthStats.activeByMonth[idx] ?? 0}
+                isPeak={idx === monthStats.peakIndex}
+                selected={idx === selectedMonth}
+                onSelect={() => setSelectedMonth((cur) => (cur === idx ? null : idx))}
+              />
+            </div>
           ))}
         </div>
 
@@ -600,7 +602,8 @@ export function Page2RightFace({
             {repos.map((repo, idx) => (
               <div
                 key={repo.fullName}
-                className={cn(repos.length === 5 && idx === 2 && "col-span-2 mx-auto w-[58%]")}
+                className={cn("arrive-deal", repos.length === 5 && idx === 2 && "col-span-2 mx-auto w-[58%]")}
+                style={{ "--i": idx } as CSSProperties}
               >
                 <MiniBrowserCard repo={repo} index={idx} tilt={tilts[idx] ?? 0} />
               </div>

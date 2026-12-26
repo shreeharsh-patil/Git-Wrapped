@@ -2,11 +2,12 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowLeft, ChevronLeft, ChevronRight, Share2 } from "lucide-react";
 import type { WrappedData } from "@/lib/types";
 import { MAX_PASSPORT_PAGE, PASSPORT_PAGES } from "@/lib/chapters";
 import { useSound } from "@/components/audio/sound-provider";
+import { useHydrated } from "@/components/motion/use-hydrated";
 import { createBookEngine, initialLeafTransform, initialSceneTransform, type BookEngine } from "@/components/passport/book-engine";
 import { DeskStage } from "@/components/passport/desk-stage";
 import { PassportIndex } from "@/components/passport/passport-index";
@@ -67,22 +68,37 @@ const subscribeToPhoneQuery = (onChange: () => void) => {
 const isPhoneLayout = () => window.matchMedia(PHONE_QUERY).matches;
 const usePhoneLayout = () => useSyncExternalStore(subscribeToPhoneQuery, isPhoneLayout, () => true);
 
+/**
+ * On a phone each spread is one sheet hinged on its left edge. Going forward the old sheet swings
+ * away over the new one; going back it swings in again on top.
+ */
+const TURNED = { opacity: 0, rotateY: -72, x: -18, scale: 1, zIndex: 2 };
+const UNDERNEATH = { opacity: 0, rotateY: 0, x: 0, scale: 0.965, zIndex: 1 };
 const mobileSpreadVariants = {
-  enter: (dir: number) => ({
-    opacity: 0,
-    x: dir >= 0 ? 28 : -28,
-    scale: 0.985,
-  }),
-  center: {
+  enter: (dir: number) => (dir >= 0 ? UNDERNEATH : TURNED),
+  center: (dir: number) => ({
     opacity: 1,
+    rotateY: 0,
     x: 0,
     scale: 1,
-  },
-  exit: (dir: number) => ({
-    opacity: 0,
-    x: dir >= 0 ? -24 : 24,
-    scale: 0.985,
+    zIndex: dir >= 0 ? 1 : 2,
+    transition: { duration: 0.46, ease: [0.23, 1, 0.32, 1] as const, opacity: { duration: 0.08 } },
   }),
+  exit: (dir: number) => ({
+    ...(dir >= 0 ? TURNED : UNDERNEATH),
+    transition: {
+      duration: 0.4,
+      ease: [0.4, 0, 0.5, 1] as const,
+      zIndex: { duration: 0 },
+      // Paper is opaque: a sheet fades only when nearly edge-on, or once another one covers it
+      opacity: dir >= 0 ? { duration: 0.16, delay: 0.24 } : { duration: 0.08, delay: 0.32 },
+    },
+  }),
+};
+const mobileFadeVariants = {
+  enter: { opacity: 0 },
+  center: { opacity: 1, transition: { duration: 0.2 } },
+  exit: { opacity: 0, transition: { duration: 0.12 } },
 };
 
 export function PassportExperience({
@@ -423,6 +439,9 @@ export function PassportExperience({
   const currentMeta = PASSPORT_PAGES[page] ?? PASSPORT_PAGES[0]!;
 
   const phoneLayout = usePhoneLayout();
+  // The server cannot know this preference, so the first render has to ignore it
+  const hydrated = useHydrated();
+  const reducedMotion = useReducedMotion() && hydrated;
 
   const seen3 = visited.has(3);
   const seen5 = visited.has(5);
@@ -547,7 +566,7 @@ export function PassportExperience({
         }}
       >
         {/* DESKTOP: Invariant-geometry 3D Book Stage + Smooth Overlay End Poster */}
-        <div className="passport-desktop-scale relative hidden h-[520px] w-full max-w-[920px] items-center justify-center md:flex lg:h-[540px]">
+        <div className="passport-desktop-scale book-arrive relative hidden h-[520px] w-full max-w-[920px] items-center justify-center md:flex lg:h-[540px]">
           <div
             ref={sceneRef}
             data-wall="folded"
@@ -601,11 +620,11 @@ export function PassportExperience({
                   >
                     {/* Only the open spread can be focused or read out. This waits for the page to land:
                         changing it restyles both pages, which would hold up the start of the turn. */}
-                    <div className="book-face book-face-front" inert={restingPage !== leaf.id}>
+                    <div className="book-face book-face-front" data-arrived={visited.has(leaf.id)} inert={restingPage !== leaf.id}>
                       {leaf.id === 6 ? <div className="book-endpaper book-endpaper-right">{leaf.front}</div> : leaf.front}
                       {isCover ? <div data-shade="" aria-hidden="true" className="book-shade rounded-r-[18px]" /> : null}
                     </div>
-                    <div className="book-face book-face-back" inert={restingPage !== leaf.id + 1}>
+                    <div className="book-face book-face-back" data-arrived={visited.has(leaf.id + 1)} inert={restingPage !== leaf.id + 1}>
                       {leaf.id === 0 ? <div className="book-endpaper book-endpaper-left">{leaf.back}</div> : leaf.back}
                       {isCover ? <div data-shade="" aria-hidden="true" className="book-shade rounded-l-[18px]" /> : null}
                     </div>
@@ -661,11 +680,11 @@ export function PassportExperience({
               <motion.div
                 key={page}
                 custom={navDir}
-                variants={mobileSpreadVariants}
+                variants={reducedMotion ? mobileFadeVariants : mobileSpreadVariants}
                 initial="enter"
                 animate="center"
                 exit="exit"
-                transition={{ duration: 0.28, ease: [0.23, 1, 0.32, 1] }}
+                style={{ transformPerspective: 1500, transformOrigin: "0% 50%" }}
                 className="w-full"
               >
                 {page === 0 ? (

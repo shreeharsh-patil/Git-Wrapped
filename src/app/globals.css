@@ -111,6 +111,38 @@
   100% { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
+/* A stamp comes down fast, gives a little under the hand, and is let go. */
+@keyframes arrive-stamp {
+  0% { opacity: 0; scale: var(--from, 1.7); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
+  48% { opacity: 1; scale: 0.94; animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1); }
+  100% { opacity: 1; scale: 1; }
+}
+/* The second ink of a two-colour print sliding into register. */
+@keyframes arrive-register {
+  from { translate: 9px 6px; }
+}
+@keyframes arrive-deal {
+  0% { opacity: 0; translate: 46px -22px; rotate: 9deg; }
+  35% { opacity: 1; }
+}
+@keyframes arrive-drop {
+  0% { opacity: 0; translate: 0 -26px; animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.7); }
+  40% { opacity: 1; }
+  70% { translate: 0 1.5px; }
+}
+@keyframes arrive-wedge {
+  from { opacity: 0; scale: 0.72; }
+}
+@keyframes gift-dot {
+  from { scale: 0.31; }
+}
+/* The book is set down on the desk. */
+@keyframes book-arrive {
+  0% { opacity: 0; transform: translate3d(0, -14px, 0) scale(1.045); }
+  40% { opacity: 1; }
+  100% { transform: none; }
+}
+
 /* The postcard has to clear the top edge of the book before it can cross in front of the page. */
 @keyframes postcard-draw-out {
   0% {
@@ -734,6 +766,47 @@
     animation: postcard-tuck-in 0.46s linear both;
   }
 
+  /*
+   * Things that are put onto a page rather than printed on it: they arrive the first time the
+   * book comes to rest there. Every entrance ends in the element's ordinary style and fills
+   * backwards only, so hover effects work afterwards and page copies need no animation at all.
+   */
+  .arrive-stamp { animation: arrive-stamp 0.36s linear calc(120ms + var(--i, 0) * var(--step, 58ms)) backwards; }
+  .arrive-register { animation: arrive-register 0.7s cubic-bezier(0.23, 1, 0.32, 1) 60ms backwards; }
+  /* Waits for the wall to swing out of the way. */
+  .arrive-deal { animation: arrive-deal 0.52s cubic-bezier(0.23, 1, 0.32, 1) calc(300ms + var(--i, 0) * 75ms) backwards; }
+  .arrive-drop { animation: arrive-drop 0.3s ease-out calc(80ms + var(--i, 0) * 48ms) backwards; }
+  .arrive-wedge {
+    transform-box: view-box;
+    transform-origin: center;
+    animation: arrive-wedge 0.42s cubic-bezier(0.23, 1, 0.32, 1) calc(80ms + var(--i, 0) * var(--step, 20ms)) backwards;
+  }
+  [data-arrived="false"] :is(.arrive-stamp, .arrive-deal, .arrive-drop, .arrive-wedge) {
+    animation: none;
+    opacity: 0;
+  }
+  [data-arrived="false"] .arrive-register { animation: none; translate: 9px 6px; }
+  .sheet-content :is(.arrive-stamp, .arrive-register, .arrive-deal, .arrive-drop, .arrive-wedge) {
+    animation: none !important;
+  }
+
+  /* Printed ring showing where each month's stamp belongs. */
+  .stamp-guide { position: relative; }
+  .stamp-guide::before {
+    content: "";
+    position: absolute;
+    inset: 1px;
+    border: 1px dashed rgba(26, 25, 23, 0.16);
+    border-radius: 999px;
+  }
+
+  .book-arrive { animation: book-arrive 0.62s cubic-bezier(0.23, 1, 0.32, 1) backwards; }
+  .gift-dot {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: gift-dot 0.4s cubic-bezier(0.3, 1.5, 0.5, 1) calc(380ms + var(--i) * 34ms) backwards;
+  }
+
   .stamp-slam {
     animation: stamp-slam 0.44s cubic-bezier(0.23, 1, 0.32, 1) both;
   }
@@ -791,7 +864,14 @@
   .hero-settle-book,
   .hero-settle-slip,
   .postcard-draw-out,
-  .postcard-tuck-in {
+  .postcard-tuck-in,
+  .arrive-stamp,
+  .arrive-register,
+  .arrive-deal,
+  .arrive-drop,
+  .arrive-wedge,
+  .gift-dot,
+  .book-arrive {
     animation: none !important;
   }
 }

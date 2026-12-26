@@ -1,12 +1,13 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
 function GiftDotMatrix() {
   const cols = 29;
   const rows = 15;
-  const dots: { cx: number; cy: number; r: number }[] = [];
+  const dots: { cx: number; cy: number; r: number; order: number | null }[] = [];
 
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
@@ -23,7 +24,7 @@ function GiftDotMatrix() {
         (row === 3 && col >= 13 && col <= 15);
 
       const heavy = inBoxLeft || inBoxRight || inLidLeft || inLidRight || inBow;
-      dots.push({ cx, cy, r: heavy ? 4.35 : 1.35 });
+      dots.push({ cx, cy, r: heavy ? 4.35 : 1.35, order: heavy ? rows - row + Math.abs(col - 14) / 2 : null });
     }
   }
 
@@ -35,7 +36,15 @@ function GiftDotMatrix() {
       aria-hidden="true"
     >
       {dots.map((d, i) => (
-        <circle key={i} cx={d.cx} cy={d.cy} r={d.r} fill="#181715" />
+        <circle
+          key={i}
+          cx={d.cx}
+          cy={d.cy}
+          r={d.r}
+          fill="#181715"
+          className={d.order === null ? undefined : "gift-dot"}
+          style={d.order === null ? undefined : ({ "--i": d.order } as CSSProperties)}
+        />
       ))}
     </svg>
   );

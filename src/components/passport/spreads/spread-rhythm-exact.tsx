@@ -1,5 +1,6 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import type { WrappedData } from "@/lib/types";
 import { PassportBadge, PerforatedEdge } from "@/components/passport/ephemera";
 import { cn, formatDay, formatNumber, plural } from "@/lib/utils";
@@ -147,7 +148,13 @@ export function RhythmLeftPage({ data }: { data: WrappedData }) {
           <svg viewBox="0 0 160 160" className="size-[172px] sm:size-[186px]" role="img" aria-label={peakWindow ? `Peak UTC activity window ${peakWindow.label}` : `Weekday cadence wheel peaking on ${centerValue}`}>
             <circle cx="80" cy="80" r="68" fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="0.8" />
             {wedges.map((w) => (
-              <path key={w.key} d={w.d} fill={w.fill} />
+              <path
+                key={w.key}
+                className="arrive-wedge"
+                style={{ "--i": w.key, "--step": `${Math.round(480 / wedges.length)}ms` } as CSSProperties}
+                d={w.d}
+                fill={w.fill}
+              />
             ))}
           </svg>
 

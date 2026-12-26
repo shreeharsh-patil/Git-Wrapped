@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useState, type CSSProperties } from "react";
 import type { WrappedData } from "@/lib/types";
 import { PassportBadge, PerforatedEdge } from "@/components/passport/ephemera";
 import { useSound } from "@/components/audio/sound-provider";
@@ -39,14 +39,14 @@ export function ExitLeftPage({ data }: { data: WrappedData }) {
       </div>
 
       <div className="relative z-10 my-auto divide-y divide-[#1a1917]/10 border-y border-[#1a1917]/10">
-        {rows.map((row) => (
+        {rows.map((row, idx) => (
           <div key={row.label} className="flex items-center justify-between gap-4 py-4">
             <span className="font-grotesk text-[clamp(2.9rem,5.2vw,4rem)] font-light leading-[0.9] tracking-[-0.04em] text-[#1a1917] tabular-nums">
               {row.value}
             </span>
             <span
-              className="shrink-0 rounded-full px-3 py-1 font-sans text-[11px] font-semibold tracking-[-0.01em] text-[#1a1917]"
-              style={{ backgroundColor: row.bg }}
+              className="arrive-stamp shrink-0 rounded-full px-3 py-1 font-sans text-[11px] font-semibold tracking-[-0.01em] text-[#1a1917]"
+              style={{ backgroundColor: row.bg, "--i": idx, "--step": "110ms", "--from": 1.3 } as CSSProperties}
             >
               {row.label}
             </span>

@@ -163,6 +163,12 @@ function div(className: string, parent?: HTMLElement): HTMLDivElement {
   return el;
 }
 
+/** Entrances and transitions still playing on a page. Endless ones never finish, so they do not count. */
+const unfinished = (el: HTMLElement) =>
+  el
+    .getAnimations({ subtree: true })
+    .filter((a) => a.playState !== "finished" && a.effect?.getComputedTiming().endTime !== Infinity);
+
 const SPAN = "data-span";
 
 /** Notes on each copied element how far it and its contents reach across the page, in page px. */
@@ -258,6 +264,8 @@ function paintShade(layers: StripShade, near: number, far: number) {
 }
 
 function buildSheet(leaf: Leaf, count: number): Sheet {
+  // The copy shows everything in its final place, so it has to be measured there too.
+  for (const animation of unfinished(leaf.el)) animation.finish();
   const el = div("sheet");
   el.style.setProperty("--strip", `${PAGE_W / count}px`);
   el.setAttribute("aria-hidden", "true");
@@ -385,6 +393,11 @@ export function createBookEngine(
         if (leaf.id !== page && leaf.id !== page - 1) {
           if (leaf.sheet) dropSheet(leaf);
         } else if (leaf.stale || leaf.sheet?.strips.length !== STRIPS) {
+          // Copying a page is work, and would cut its entrance short. Look again once it has played.
+          if (unfinished(leaf.el).length > 0) {
+            prepareSheets();
+            return;
+          }
           dropSheet(leaf);
           prepareSheet(leaf, STRIPS);
           prepareSheets();
@@ -400,7 +413,7 @@ export function createBookEngine(
       if (target.nodeType === Node.ELEMENT_NODE && target.closest("[data-live]")) continue;
       // The engine itself restyles the leaf and its faces; only what is printed on them matters.
       const leaf = leaves.find((l) => !isBoard(l.id) && l.el !== target && l.el.contains(target));
-      if (leaf && !leaf.faces.includes(target)) leaf.stale = true;
+      if (leaf && (record.attributeName === "data-arrived" || !leaf.faces.includes(target))) leaf.stale = true;
     }
     if (leaves.some((leaf) => leaf.stale)) prepareSheets();
   });

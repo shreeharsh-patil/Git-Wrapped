@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, type CSSProperties } from "react";
 import { ArrowUpRight, Star } from "lucide-react";
 import type { RepoSummary } from "@/lib/types";
 import { cn, formatCompact, initials, monthName, plural } from "@/lib/utils";
@@ -96,7 +96,7 @@ export function StylizedPassportName({ name, className }: { name: string; classN
     <div className={cn("relative inline-block select-none", className)}>
       <p
         aria-hidden="true"
-        className="font-display text-[clamp(1.65rem,2.6vw,2.15rem)] uppercase leading-[0.94] tracking-[0.025em] text-[#ee6a6e]"
+        className="arrive-register font-display text-[clamp(1.65rem,2.6vw,2.15rem)] uppercase leading-[0.94] tracking-[0.025em] text-[#ee6a6e]"
         style={{ transform: "translate(2px, 2px)" }}
       >
         {name}
@@ -119,6 +119,7 @@ export function MonthStamp({
   isPeak,
   selected,
   onSelect,
+  order,
 }: {
   monthIndex: number;
   count: number;
@@ -126,6 +127,8 @@ export function MonthStamp({
   isPeak: boolean;
   selected: boolean;
   onSelect: () => void;
+  /** Place in the run of stamps coming down when the page is first opened */
+  order: number;
 }) {
   const short = monthName(monthIndex, "short").toUpperCase();
   const active = count > 0;
@@ -138,6 +141,7 @@ export function MonthStamp({
       aria-label={`${monthName(monthIndex)}: ${plural(count, "contribution")} across ${plural(activeDays, "active day")}`}
       aria-pressed={selected}
       className={cn(
+        active && "arrive-stamp",
         "group relative flex aspect-square w-full max-w-[60px] flex-col items-center justify-center rounded-full transition-transform duration-200 hover:scale-[1.06] focus-visible:scale-[1.06]",
         isPeak
           ? "bg-[#3c4fd6] text-white shadow-[0_6px_16px_-6px_rgba(60,79,214,0.62)]"
@@ -146,7 +150,13 @@ export function MonthStamp({
             : "border border-dashed border-[#1a1917]/14 text-[#1a1917]/28",
         selected && !isPeak && active && "ring-1 ring-[#1a1917]/45 ring-offset-2 ring-offset-[#f0ebe1]",
       )}
-      style={{ transform: active ? `rotate(${tilt}deg)` : undefined }}
+      style={
+        {
+          transform: active ? `rotate(${tilt}deg)` : undefined,
+          "--i": order,
+          "--from": isPeak ? 2.1 : undefined,
+        } as CSSProperties
+      }
     >
       {active && !isPeak ? (
         <span
@@ -401,7 +411,8 @@ export function VisaStampTile({
   return (
     <div
       title={detail}
-      className="group relative h-[96px] w-full transition-transform duration-200 hover:-translate-y-0.5"
+      className="arrive-stamp group relative h-[96px] w-full transition-transform duration-200 hover:-translate-y-0.5"
+      style={{ "--i": index, "--step": "130ms", "--from": 1.35 } as CSSProperties}
     >
       <svg viewBox="0 0 148 96" className="size-full drop-shadow-[0_3px_8px_rgba(26,25,23,0.16)]" aria-hidden="true">
         <defs>
@@ -488,15 +499,15 @@ export function IsometricStacks({
             <svg viewBox="0 0 88 92" className="h-[78px] w-[72px] overflow-visible">
               {idx === 1 ? (
                 <g opacity="0.92">
-                  <polygon points="30,10 54,4 70,11 46,17" fill="#fbfaf5" stroke="#ddd4bf" strokeWidth="0.9" />
-                  <polygon points="62,22 80,16 94,23 76,29" fill="#fbfaf5" stroke="#ddd4bf" strokeWidth="0.9" />
+                  <polygon className="arrive-drop" style={{ "--i": layers + 3 } as CSSProperties} points="30,10 54,4 70,11 46,17" fill="#fbfaf5" stroke="#ddd4bf" strokeWidth="0.9" />
+                  <polygon className="arrive-drop" style={{ "--i": layers + 5 } as CSSProperties} points="62,22 80,16 94,23 76,29" fill="#fbfaf5" stroke="#ddd4bf" strokeWidth="0.9" />
                 </g>
               ) : null}
               {Array.from({ length: layers }, (_, i) => {
                 const y = 78 - i * 6;
                 const isTop = i === layers - 1;
                 return (
-                  <g key={i}>
+                  <g key={i} className="arrive-drop" style={{ "--i": i + idx * 2 } as CSSProperties}>
                     <polygon
                       points={`8,${y} 44,${y - 10} 80,${y} 44,${y + 10}`}
                       fill={isTop ? "#ffffff" : "#f1ede2"}
