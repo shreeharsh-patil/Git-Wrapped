@@ -51,7 +51,7 @@ function rgba(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-async function avatarDataUri(url: string): Promise<string | null> {
+export async function avatarDataUri(url: string): Promise<string | null> {
   if (!url) return null;
   const key = `avatar:${url}`;
   const cached = dataCache().get<string>(key);
