@@ -22,9 +22,7 @@ export default function ErrorBoundary({ error, reset }: { error: Error & { diges
     <DeskStage label="GITHUB WRAPPED" shadowOnTop={false}>
       <main id="main" className="flex min-h-svh flex-col px-6 py-6">
         <header className="shell flex items-center justify-between">
-          <div className="wrapped-action-btn inline-flex items-center px-4">
-            <Logo tone="light" />
-          </div>
+          <Logo />
           <span className="wrapped-action-btn inline-flex items-center px-3.5 font-mono text-[10px] text-[#ee6a6e]">
             Runtime error
           </span>

@@ -11,6 +11,7 @@ import { useHydrated } from "@/components/motion/use-hydrated";
 import { createBookEngine, initialLeafTransform, initialSceneTransform, type BookEngine } from "@/components/passport/book-engine";
 import { DeskStage } from "@/components/passport/desk-stage";
 import { PassportIndex } from "@/components/passport/passport-index";
+import { StarButton } from "@/components/ui/star-button";
 import { ShareModal } from "@/components/passport/share-modal";
 import { EndPosterCard } from "@/components/passport/end-poster-card";
 import {
@@ -505,17 +506,20 @@ export function PassportExperience({
           </span>
         </Link>
 
-        <button
-          type="button"
-          onClick={() => {
-            play("click");
-            setShareOpen(true);
-          }}
-          className="wrapped-action-btn pointer-events-auto inline-flex items-center gap-2 px-4"
-        >
-          <Share2 className="size-3.5" aria-hidden="true" />
-          <span>Share</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <StarButton />
+          <button
+            type="button"
+            onClick={() => {
+              play("click");
+              setShareOpen(true);
+            }}
+            className="wrapped-action-btn pointer-events-auto inline-flex items-center gap-2 px-4"
+          >
+            <Share2 className="size-3.5" aria-hidden="true" />
+            <span>Share</span>
+          </button>
+        </div>
       </header>
 
       {/* Edge navigation chevrons — smooth fade/scale instead of abrupt mount/unmount */}

@@ -15,39 +15,18 @@ export function LogoMark({ className }: { className?: string }) {
   );
 }
 
-export function Logo({
-  href = "/",
-  className,
-  tone = "light",
-}: {
-  href?: string;
-  className?: string;
-  tone?: "light" | "dark";
-}) {
+/** The wordmark, printed on a paper label stuck to the cutting mat. */
+export function Logo({ href = "/", className }: { href?: string; className?: string }) {
   return (
     <Link
       href={href}
+      aria-label="GitHub Wrapped home"
       className={cn(
-        "inline-flex items-center gap-2 transition-opacity hover:opacity-80",
-        tone === "light" ? "text-white" : "text-[#1b1a18]",
+        "inline-block -rotate-[1.5deg] rounded-[2px] bg-[#f3eee5] px-3 pb-1.5 pt-1 font-serif text-[17px] leading-tight tracking-[-0.01em] text-[#1a1917] shadow-[0_6px_14px_-8px_rgba(6,22,12,0.7)] transition-transform duration-200 hover:rotate-0",
         className,
       )}
-      aria-label="GitHub Wrapped home"
     >
-      <span
-        aria-hidden="true"
-        className={cn(
-          "inline-flex size-6 items-center justify-center rounded-[5px] border font-mono text-[9px] font-bold tracking-tight",
-          tone === "light"
-            ? "border-white/30 bg-white/10 text-white"
-            : "border-[#1b1a18]/20 bg-[#293b88] text-[#f3efe6]",
-        )}
-      >
-        &lt;/&gt;
-      </span>
-      <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.2em]">
-        GitHub Wrapped
-      </span>
+      GitHub <em className="text-[#293b88]">Wrapped</em>
     </Link>
   );
 }

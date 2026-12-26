@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
+import { StarButton } from "@/components/ui/star-button";
 import { WrappedForm } from "@/components/landing/wrapped-form";
 import { LoadingScreen } from "@/components/wrapped/loading-screen";
 import { DeskStage } from "@/components/passport/desk-stage";
@@ -78,15 +79,16 @@ export function Landing({
     <DeskStage label="GITHUB WRAPPED" shadowOnTop={false}>
       {/* Calm minimal top chrome — scrolls cleanly with hero so Contents stays unobstructed */}
       <header className="pointer-events-none absolute inset-x-0 top-0 z-50 flex items-center justify-between p-6">
-        <div className="wrapped-action-btn pointer-events-auto inline-flex items-center px-4">
-          <Logo tone="light" />
+        <Logo className="pointer-events-auto" />
+        <div className="flex items-center gap-2">
+          <a
+            href="#contents"
+            className="wrapped-action-btn pointer-events-auto hidden items-center px-4 sm:inline-flex"
+          >
+            Contents
+          </a>
+          <StarButton />
         </div>
-        <a
-          href="#contents"
-          className="wrapped-action-btn pointer-events-auto hidden items-center px-4 sm:inline-flex"
-        >
-          Contents
-        </a>
       </header>
 
       <main id="main" className="relative z-10">

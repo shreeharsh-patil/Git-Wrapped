@@ -250,7 +250,7 @@ export function WrappedExperience({ data }: { data: WrappedData }) {
         <div className="atrium-hdr mx-auto max-w-[82rem] overflow-hidden">
           <div className="flex h-14 items-center justify-between gap-2 px-4 sm:h-16 sm:px-6 md:gap-4">
             <div className="flex min-w-0 items-center gap-3">
-              <Logo className="[&>span:last-child]:hidden sm:[&>span:last-child]:block" />
+              <Logo />
               <span className="hidden h-5 w-px bg-[#0f0f0e]/12 md:block" aria-hidden="true" />
               <div className="hidden min-w-0 items-center gap-2.5 md:flex">
                 <Avatar

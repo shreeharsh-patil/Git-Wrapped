@@ -6,6 +6,7 @@ export const SITE = {
     "Turn a year of real GitHub activity into an interactive Developer Passport complete with monthly stamps, a fold-out contribution wall, earned postage stamps, archetype seal, and exportable posters.",
   url: (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, ""),
   github: "https://github.com",
+  repo: "https://github.com/shreeharsh-patil/Git-Wrapped",
 } as const;
 
 export const MIN_YEAR = 2008;
